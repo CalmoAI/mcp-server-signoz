@@ -36,22 +36,22 @@ func NewMCPService(
 
 // TestConnection implements MCPService interface
 func (s *MCPService) TestConnection(ctx context.Context) (*domain.ConnectionStatus, error) {
-	ctx, span := s.tracer.StartSpan(ctx, "mcp.test_connection")
+	ctx, span := s.tracer.StartSpan(ctx, "mcp.signoz_test_connection")
 	defer span.End()
 
 	s.logger.Info("testing connection to Signoz",
-		domain.Field{Key: "operation", Value: "test_connection"},
+		domain.Field{Key: "operation", Value: "signoz_test_connection"},
 	)
 
 	// Record metrics
 	counter := s.metrics.Counter("mcp_tool_calls_total")
-	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "test_connection"})
+	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "signoz_test_connection"})
 
 	histogram := s.metrics.Histogram("mcp_tool_duration_seconds")
 	start := time.Now()
 	defer func() {
 		duration := time.Since(start).Seconds()
-		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "test_connection"})
+		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "signoz_test_connection"})
 	}()
 
 	// Check cache first
@@ -97,22 +97,22 @@ func (s *MCPService) TestConnection(ctx context.Context) (*domain.ConnectionStat
 
 // FetchDashboards implements MCPService interface
 func (s *MCPService) FetchDashboards(ctx context.Context) ([]domain.Dashboard, error) {
-	ctx, span := s.tracer.StartSpan(ctx, "mcp.fetch_dashboards")
+	ctx, span := s.tracer.StartSpan(ctx, "mcp.signoz_fetch_dashboards")
 	defer span.End()
 
 	s.logger.Info("fetching dashboards from Signoz",
-		domain.Field{Key: "operation", Value: "fetch_dashboards"},
+		domain.Field{Key: "operation", Value: "signoz_fetch_dashboards"},
 	)
 
 	// Record metrics
 	counter := s.metrics.Counter("mcp_tool_calls_total")
-	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "fetch_dashboards"})
+	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "signoz_fetch_dashboards"})
 
 	histogram := s.metrics.Histogram("mcp_tool_duration_seconds")
 	start := time.Now()
 	defer func() {
 		duration := time.Since(start).Seconds()
-		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "fetch_dashboards"})
+		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "signoz_fetch_dashboards"})
 	}()
 
 	// Check cache first
@@ -158,13 +158,13 @@ func (s *MCPService) FetchDashboards(ctx context.Context) ([]domain.Dashboard, e
 
 // FetchDashboardDetails implements MCPService interface
 func (s *MCPService) FetchDashboardDetails(ctx context.Context, dashboardID string) (*domain.Dashboard, error) {
-	ctx, span := s.tracer.StartSpan(ctx, "mcp.fetch_dashboard_details")
+	ctx, span := s.tracer.StartSpan(ctx, "mcp.signoz_fetch_dashboard_details")
 	defer span.End()
 
 	span.SetAttribute("dashboard_id", dashboardID)
 
 	s.logger.Info("fetching dashboard details from Signoz",
-		domain.Field{Key: "operation", Value: "fetch_dashboard_details"},
+		domain.Field{Key: "operation", Value: "signoz_fetch_dashboard_details"},
 		domain.Field{Key: "dashboard_id", Value: dashboardID},
 	)
 
@@ -178,13 +178,13 @@ func (s *MCPService) FetchDashboardDetails(ctx context.Context, dashboardID stri
 
 	// Record metrics
 	counter := s.metrics.Counter("mcp_tool_calls_total")
-	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "fetch_dashboard_details"})
+	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "signoz_fetch_dashboard_details"})
 
 	histogram := s.metrics.Histogram("mcp_tool_duration_seconds")
 	start := time.Now()
 	defer func() {
 		duration := time.Since(start).Seconds()
-		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "fetch_dashboard_details"})
+		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "signoz_fetch_dashboard_details"})
 	}()
 
 	// Check cache first
@@ -229,7 +229,7 @@ func (s *MCPService) FetchDashboardDetails(ctx context.Context, dashboardID stri
 
 // FetchDashboardData implements MCPService interface
 func (s *MCPService) FetchDashboardData(ctx context.Context, dashboardName string, startTime, endTime time.Time) (*domain.DashboardData, error) {
-	ctx, span := s.tracer.StartSpan(ctx, "mcp.fetch_dashboard_data")
+	ctx, span := s.tracer.StartSpan(ctx, "mcp.signoz_fetch_dashboard_data")
 	defer span.End()
 
 	span.SetAttribute("dashboard_name", dashboardName)
@@ -237,7 +237,7 @@ func (s *MCPService) FetchDashboardData(ctx context.Context, dashboardName strin
 	span.SetAttribute("end_time", endTime.Format(time.RFC3339))
 
 	s.logger.Info("fetching dashboard data from Signoz",
-		domain.Field{Key: "operation", Value: "fetch_dashboard_data"},
+		domain.Field{Key: "operation", Value: "signoz_fetch_dashboard_data"},
 		domain.Field{Key: "dashboard_name", Value: dashboardName},
 		domain.Field{Key: "start_time", Value: startTime.Format(time.RFC3339)},
 		domain.Field{Key: "end_time", Value: endTime.Format(time.RFC3339)},
@@ -260,13 +260,13 @@ func (s *MCPService) FetchDashboardData(ctx context.Context, dashboardName strin
 
 	// Record metrics
 	counter := s.metrics.Counter("mcp_tool_calls_total")
-	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "fetch_dashboard_data"})
+	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "signoz_fetch_dashboard_data"})
 
 	histogram := s.metrics.Histogram("mcp_tool_duration_seconds")
 	start := time.Now()
 	defer func() {
 		duration := time.Since(start).Seconds()
-		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "fetch_dashboard_data"})
+		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "signoz_fetch_dashboard_data"})
 	}()
 
 	timeRange := domain.TimeRange{
@@ -298,7 +298,7 @@ func (s *MCPService) FetchDashboardData(ctx context.Context, dashboardName strin
 
 // FetchAPMMetrics implements MCPService interface
 func (s *MCPService) FetchAPMMetrics(ctx context.Context, serviceName string, startTime, endTime time.Time) (*domain.APMMetrics, error) {
-	ctx, span := s.tracer.StartSpan(ctx, "mcp.fetch_apm_metrics")
+	ctx, span := s.tracer.StartSpan(ctx, "mcp.signoz_fetch_apm_metrics")
 	defer span.End()
 
 	span.SetAttribute("service_name", serviceName)
@@ -306,7 +306,7 @@ func (s *MCPService) FetchAPMMetrics(ctx context.Context, serviceName string, st
 	span.SetAttribute("end_time", endTime.Format(time.RFC3339))
 
 	s.logger.Info("fetching APM metrics from Signoz",
-		domain.Field{Key: "operation", Value: "fetch_apm_metrics"},
+		domain.Field{Key: "operation", Value: "signoz_fetch_apm_metrics"},
 		domain.Field{Key: "service_name", Value: serviceName},
 		domain.Field{Key: "start_time", Value: startTime.Format(time.RFC3339)},
 		domain.Field{Key: "end_time", Value: endTime.Format(time.RFC3339)},
@@ -329,13 +329,13 @@ func (s *MCPService) FetchAPMMetrics(ctx context.Context, serviceName string, st
 
 	// Record metrics
 	counter := s.metrics.Counter("mcp_tool_calls_total")
-	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "fetch_apm_metrics"})
+	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "signoz_fetch_apm_metrics"})
 
 	histogram := s.metrics.Histogram("mcp_tool_duration_seconds")
 	start := time.Now()
 	defer func() {
 		duration := time.Since(start).Seconds()
-		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "fetch_apm_metrics"})
+		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "signoz_fetch_apm_metrics"})
 	}()
 
 	timeRange := domain.TimeRange{
@@ -385,11 +385,11 @@ func (s *MCPService) FetchAPMMetrics(ctx context.Context, serviceName string, st
 
 // FetchServices implements MCPService interface
 func (s *MCPService) FetchServices(ctx context.Context, startTime, endTime *time.Time) ([]domain.Service, error) {
-	ctx, span := s.tracer.StartSpan(ctx, "mcp.fetch_services")
+	ctx, span := s.tracer.StartSpan(ctx, "mcp.signoz_fetch_services")
 	defer span.End()
 
 	s.logger.Info("fetching services from Signoz",
-		domain.Field{Key: "operation", Value: "fetch_services"},
+		domain.Field{Key: "operation", Value: "signoz_fetch_services"},
 	)
 
 	if startTime != nil && endTime != nil {
@@ -410,13 +410,13 @@ func (s *MCPService) FetchServices(ctx context.Context, startTime, endTime *time
 
 	// Record metrics
 	counter := s.metrics.Counter("mcp_tool_calls_total")
-	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "fetch_services"})
+	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "signoz_fetch_services"})
 
 	histogram := s.metrics.Histogram("mcp_tool_duration_seconds")
 	start := time.Now()
 	defer func() {
 		duration := time.Since(start).Seconds()
-		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "fetch_services"})
+		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "signoz_fetch_services"})
 	}()
 
 	var timeRange *domain.TimeRange
@@ -474,14 +474,14 @@ func (s *MCPService) FetchServices(ctx context.Context, startTime, endTime *time
 
 // ExecuteClickHouseQuery implements MCPService interface
 func (s *MCPService) ExecuteClickHouseQuery(ctx context.Context, sql string, startTime, endTime time.Time, params map[string]interface{}) (*domain.QueryResult, error) {
-	ctx, span := s.tracer.StartSpan(ctx, "mcp.execute_clickhouse_query")
+	ctx, span := s.tracer.StartSpan(ctx, "mcp.signoz_execute_clickhouse_query")
 	defer span.End()
 
 	span.SetAttribute("start_time", startTime.Format(time.RFC3339))
 	span.SetAttribute("end_time", endTime.Format(time.RFC3339))
 
 	s.logger.Info("executing ClickHouse query",
-		domain.Field{Key: "operation", Value: "execute_clickhouse_query"},
+		domain.Field{Key: "operation", Value: "signoz_execute_clickhouse_query"},
 		domain.Field{Key: "start_time", Value: startTime.Format(time.RFC3339)},
 		domain.Field{Key: "end_time", Value: endTime.Format(time.RFC3339)},
 	)
@@ -503,13 +503,13 @@ func (s *MCPService) ExecuteClickHouseQuery(ctx context.Context, sql string, sta
 
 	// Record metrics
 	counter := s.metrics.Counter("mcp_tool_calls_total")
-	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "execute_clickhouse_query"})
+	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "signoz_execute_clickhouse_query"})
 
 	histogram := s.metrics.Histogram("mcp_tool_duration_seconds")
 	start := time.Now()
 	defer func() {
 		duration := time.Since(start).Seconds()
-		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "execute_clickhouse_query"})
+		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "signoz_execute_clickhouse_query"})
 	}()
 
 	query := domain.ClickHouseQuery{
@@ -545,7 +545,7 @@ func (s *MCPService) ExecuteClickHouseQuery(ctx context.Context, sql string, sta
 
 // ExecuteBuilderQuery implements MCPService interface
 func (s *MCPService) ExecuteBuilderQuery(ctx context.Context, queryType, metricName, aggregation string, filters []domain.QueryFilter, groupBy []string, startTime, endTime time.Time, step time.Duration, options map[string]interface{}) (*domain.QueryResult, error) {
-	ctx, span := s.tracer.StartSpan(ctx, "mcp.execute_builder_query")
+	ctx, span := s.tracer.StartSpan(ctx, "mcp.signoz_execute_builder_query")
 	defer span.End()
 
 	span.SetAttribute("query_type", queryType)
@@ -555,7 +555,7 @@ func (s *MCPService) ExecuteBuilderQuery(ctx context.Context, queryType, metricN
 	span.SetAttribute("end_time", endTime.Format(time.RFC3339))
 
 	s.logger.Info("executing builder query",
-		domain.Field{Key: "operation", Value: "execute_builder_query"},
+		domain.Field{Key: "operation", Value: "signoz_execute_builder_query"},
 		domain.Field{Key: "query_type", Value: queryType},
 		domain.Field{Key: "metric_name", Value: metricName},
 		domain.Field{Key: "aggregation", Value: aggregation},
@@ -587,13 +587,13 @@ func (s *MCPService) ExecuteBuilderQuery(ctx context.Context, queryType, metricN
 
 	// Record metrics
 	counter := s.metrics.Counter("mcp_tool_calls_total")
-	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "execute_builder_query"})
+	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "signoz_execute_builder_query"})
 
 	histogram := s.metrics.Histogram("mcp_tool_duration_seconds")
 	start := time.Now()
 	defer func() {
 		duration := time.Since(start).Seconds()
-		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "execute_builder_query"})
+		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "signoz_execute_builder_query"})
 	}()
 
 	query := domain.BuilderQuery{
@@ -634,7 +634,7 @@ func (s *MCPService) ExecuteBuilderQuery(ctx context.Context, queryType, metricN
 
 // FetchTracesOrLogs implements MCPService interface
 func (s *MCPService) FetchTracesOrLogs(ctx context.Context, dataType string, startTime, endTime time.Time, serviceName string, limit int) ([]domain.TraceLog, error) {
-	ctx, span := s.tracer.StartSpan(ctx, "mcp.fetch_traces_or_logs")
+	ctx, span := s.tracer.StartSpan(ctx, "mcp.signoz_fetch_traces_or_logs")
 	defer span.End()
 
 	span.SetAttribute("data_type", dataType)
@@ -644,7 +644,7 @@ func (s *MCPService) FetchTracesOrLogs(ctx context.Context, dataType string, sta
 	span.SetAttribute("limit", limit)
 
 	s.logger.Info("fetching traces or logs from Signoz",
-		domain.Field{Key: "operation", Value: "fetch_traces_or_logs"},
+		domain.Field{Key: "operation", Value: "signoz_fetch_traces_or_logs"},
 		domain.Field{Key: "data_type", Value: dataType},
 		domain.Field{Key: "service_name", Value: serviceName},
 		domain.Field{Key: "start_time", Value: startTime.Format(time.RFC3339)},
@@ -683,13 +683,13 @@ func (s *MCPService) FetchTracesOrLogs(ctx context.Context, dataType string, sta
 
 	// Record metrics
 	counter := s.metrics.Counter("mcp_tool_calls_total")
-	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "fetch_traces_or_logs"})
+	counter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: "signoz_fetch_traces_or_logs"})
 
 	histogram := s.metrics.Histogram("mcp_tool_duration_seconds")
 	start := time.Now()
 	defer func() {
 		duration := time.Since(start).Seconds()
-		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "fetch_traces_or_logs"})
+		histogram.Record(ctx, duration, domain.Attribute{Key: "tool", Value: "signoz_fetch_traces_or_logs"})
 	}()
 
 	timeRange := domain.TimeRange{

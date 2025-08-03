@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -298,7 +297,7 @@ func (s *Server) handleToolsCall(ctx context.Context, message *mcp.MCPMessage) (
 	if err != nil {
 		span.SetStatus(domain.StatusCodeError, err.Error())
 		span.RecordError(err)
-		
+
 		errorCounter := s.metrics.Counter("mcp_tool_errors_total")
 		errorCounter.Add(ctx, 1, domain.Attribute{Key: "tool", Value: request.Name})
 
@@ -336,30 +335,30 @@ func (s *Server) handleToolsCall(ctx context.Context, message *mcp.MCPMessage) (
 // executeTool executes a specific tool with the given arguments
 func (s *Server) executeTool(ctx context.Context, toolName string, arguments map[string]interface{}) (mcp.ToolsCallResponse, error) {
 	switch toolName {
-	case "test_connection":
+	case "signoz_test_connection":
 		return s.executeTestConnection(ctx)
-	case "fetch_dashboards":
+	case "signoz_fetch_dashboards":
 		return s.executeFetchDashboards(ctx)
-	case "fetch_dashboard_details":
+	case "signoz_fetch_dashboard_details":
 		return s.executeFetchDashboardDetails(ctx, arguments)
-	case "fetch_dashboard_data":
+	case "signoz_fetch_dashboard_data":
 		return s.executeFetchDashboardData(ctx, arguments)
-	case "fetch_apm_metrics":
+	case "signoz_fetch_apm_metrics":
 		return s.executeFetchAPMMetrics(ctx, arguments)
-	case "fetch_services":
+	case "signoz_fetch_services":
 		return s.executeFetchServices(ctx, arguments)
-	case "execute_clickhouse_query":
+	case "signoz_execute_clickhouse_query":
 		return s.executeClickHouseQuery(ctx, arguments)
-	case "execute_builder_query":
+	case "signoz_execute_builder_query":
 		return s.executeBuilderQuery(ctx, arguments)
-	case "fetch_traces_or_logs":
+	case "signoz_fetch_traces_or_logs":
 		return s.executeFetchTracesOrLogs(ctx, arguments)
 	default:
 		return mcp.ToolsCallResponse{}, fmt.Errorf("unknown tool: %s", toolName)
 	}
 }
 
-// executeTestConnection executes the test_connection tool
+// executeTestConnection executes the signoz_test_connection tool
 func (s *Server) executeTestConnection(ctx context.Context) (mcp.ToolsCallResponse, error) {
 	status, err := s.mcpService.TestConnection(ctx)
 	if err != nil {
@@ -381,7 +380,7 @@ func (s *Server) executeTestConnection(ctx context.Context) (mcp.ToolsCallRespon
 	}, nil
 }
 
-// executeFetchDashboards executes the fetch_dashboards tool
+// executeFetchDashboards executes the signoz_fetch_dashboards tool
 func (s *Server) executeFetchDashboards(ctx context.Context) (mcp.ToolsCallResponse, error) {
 	dashboards, err := s.mcpService.FetchDashboards(ctx)
 	if err != nil {
@@ -403,7 +402,7 @@ func (s *Server) executeFetchDashboards(ctx context.Context) (mcp.ToolsCallRespo
 	}, nil
 }
 
-// executeFetchDashboardDetails executes the fetch_dashboard_details tool
+// executeFetchDashboardDetails executes the signoz_fetch_dashboard_details tool
 func (s *Server) executeFetchDashboardDetails(ctx context.Context, arguments map[string]interface{}) (mcp.ToolsCallResponse, error) {
 	dashboardID, ok := arguments["dashboard_id"].(string)
 	if !ok {
@@ -430,7 +429,7 @@ func (s *Server) executeFetchDashboardDetails(ctx context.Context, arguments map
 	}, nil
 }
 
-// executeFetchDashboardData executes the fetch_dashboard_data tool
+// executeFetchDashboardData executes the signoz_fetch_dashboard_data tool
 func (s *Server) executeFetchDashboardData(ctx context.Context, arguments map[string]interface{}) (mcp.ToolsCallResponse, error) {
 	dashboardName, ok := arguments["dashboard_name"].(string)
 	if !ok {
@@ -477,7 +476,7 @@ func (s *Server) executeFetchDashboardData(ctx context.Context, arguments map[st
 	}, nil
 }
 
-// executeFetchAPMMetrics executes the fetch_apm_metrics tool
+// executeFetchAPMMetrics executes the signoz_fetch_apm_metrics tool
 func (s *Server) executeFetchAPMMetrics(ctx context.Context, arguments map[string]interface{}) (mcp.ToolsCallResponse, error) {
 	serviceName, ok := arguments["service_name"].(string)
 	if !ok {
@@ -524,7 +523,7 @@ func (s *Server) executeFetchAPMMetrics(ctx context.Context, arguments map[strin
 	}, nil
 }
 
-// executeFetchServices executes the fetch_services tool
+// executeFetchServices executes the signoz_fetch_services tool
 func (s *Server) executeFetchServices(ctx context.Context, arguments map[string]interface{}) (mcp.ToolsCallResponse, error) {
 	var startTime, endTime *time.Time
 
@@ -564,7 +563,7 @@ func (s *Server) executeFetchServices(ctx context.Context, arguments map[string]
 	}, nil
 }
 
-// executeClickHouseQuery executes the execute_clickhouse_query tool
+// executeClickHouseQuery executes the signoz_execute_clickhouse_query tool
 func (s *Server) executeClickHouseQuery(ctx context.Context, arguments map[string]interface{}) (mcp.ToolsCallResponse, error) {
 	sql, ok := arguments["sql"].(string)
 	if !ok {
@@ -613,7 +612,7 @@ func (s *Server) executeClickHouseQuery(ctx context.Context, arguments map[strin
 	}, nil
 }
 
-// executeBuilderQuery executes the execute_builder_query tool
+// executeBuilderQuery executes the signoz_execute_builder_query tool
 func (s *Server) executeBuilderQuery(ctx context.Context, arguments map[string]interface{}) (mcp.ToolsCallResponse, error) {
 	queryType, ok := arguments["query_type"].(string)
 	if !ok {
@@ -703,7 +702,7 @@ func (s *Server) executeBuilderQuery(ctx context.Context, arguments map[string]i
 	}, nil
 }
 
-// executeFetchTracesOrLogs executes the fetch_traces_or_logs tool
+// executeFetchTracesOrLogs executes the signoz_fetch_traces_or_logs tool
 func (s *Server) executeFetchTracesOrLogs(ctx context.Context, arguments map[string]interface{}) (mcp.ToolsCallResponse, error) {
 	dataType, ok := arguments["data_type"].(string)
 	if !ok {
@@ -765,7 +764,7 @@ func (s *Server) executeFetchTracesOrLogs(ctx context.Context, arguments map[str
 func (s *Server) registerTools() {
 	tools := []mcp.Tool{
 		{
-			Name:        "test_connection",
+			Name:        "signoz_test_connection",
 			Description: "Verify connectivity to your Signoz instance and configuration",
 			InputSchema: mcp.ToolInputSchema{
 				Type:       "object",
@@ -774,7 +773,7 @@ func (s *Server) registerTools() {
 			},
 		},
 		{
-			Name:        "fetch_dashboards",
+			Name:        "signoz_fetch_dashboards",
 			Description: "List all available dashboards from Signoz",
 			InputSchema: mcp.ToolInputSchema{
 				Type:       "object",
@@ -783,7 +782,7 @@ func (s *Server) registerTools() {
 			},
 		},
 		{
-			Name:        "fetch_dashboard_details",
+			Name:        "signoz_fetch_dashboard_details",
 			Description: "Retrieve detailed information about a specific dashboard by its ID",
 			InputSchema: mcp.ToolInputSchema{
 				Type: "object",
@@ -797,7 +796,7 @@ func (s *Server) registerTools() {
 			},
 		},
 		{
-			Name:        "fetch_dashboard_data",
+			Name:        "signoz_fetch_dashboard_data",
 			Description: "Fetch all panel data for a given dashboard by name and time range",
 			InputSchema: mcp.ToolInputSchema{
 				Type: "object",
@@ -821,7 +820,7 @@ func (s *Server) registerTools() {
 			},
 		},
 		{
-			Name:        "fetch_apm_metrics",
+			Name:        "signoz_fetch_apm_metrics",
 			Description: "Retrieve standard APM metrics (request rate, error rate, latency, apdex) for a given service and time range",
 			InputSchema: mcp.ToolInputSchema{
 				Type: "object",
@@ -845,7 +844,7 @@ func (s *Server) registerTools() {
 			},
 		},
 		{
-			Name:        "fetch_services",
+			Name:        "signoz_fetch_services",
 			Description: "Fetch all instrumented services from Signoz with optional time range filtering",
 			InputSchema: mcp.ToolInputSchema{
 				Type: "object",
@@ -865,7 +864,7 @@ func (s *Server) registerTools() {
 			},
 		},
 		{
-			Name:        "execute_clickhouse_query",
+			Name:        "signoz_execute_clickhouse_query",
 			Description: "Execute custom Clickhouse SQL queries via the Signoz API with time range support",
 			InputSchema: mcp.ToolInputSchema{
 				Type: "object",
@@ -893,7 +892,7 @@ func (s *Server) registerTools() {
 			},
 		},
 		{
-			Name:        "execute_builder_query",
+			Name:        "signoz_execute_builder_query",
 			Description: "Execute Signoz builder queries for custom metrics and aggregations with time range support",
 			InputSchema: mcp.ToolInputSchema{
 				Type: "object",
@@ -941,7 +940,7 @@ func (s *Server) registerTools() {
 			},
 		},
 		{
-			Name:        "fetch_traces_or_logs",
+			Name:        "signoz_fetch_traces_or_logs",
 			Description: "Fetch traces or logs from SigNoz using ClickHouse SQL. Specify data_type ('traces' or 'logs'), time range, service name, and limit",
 			InputSchema: mcp.ToolInputSchema{
 				Type: "object",

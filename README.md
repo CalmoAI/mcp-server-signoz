@@ -6,15 +6,15 @@ A Go implementation of a Model Context Protocol (MCP) server that provides seaml
 
 The Signoz MCP Server provides the following tools:
 
-- **`test_connection`**: Verify connectivity to your Signoz instance and configuration
-- **`fetch_dashboards`**: List all available dashboards from Signoz
-- **`fetch_dashboard_details`**: Retrieve detailed information about a specific dashboard by its ID
-- **`fetch_dashboard_data`**: Fetch all panel data for a given dashboard by name and time range
-- **`fetch_apm_metrics`**: Retrieve standard APM metrics (request rate, error rate, latency, apdex) for a given service and time range
-- **`fetch_services`**: Fetch all instrumented services from Signoz with optional time range filtering
-- **`execute_clickhouse_query`**: Execute custom ClickHouse SQL queries via the Signoz API with time range support
-- **`execute_builder_query`**: Execute Signoz builder queries for custom metrics and aggregations with time range support
-- **`fetch_traces_or_logs`**: Fetch traces or logs from SigNoz using ClickHouse SQL
+- **`signoz_test_connection`**: Verify connectivity to your Signoz instance and configuration
+- **`signoz_fetch_dashboards`**: List all available dashboards from Signoz
+- **`signoz_fetch_dashboard_details`**: Retrieve detailed information about a specific dashboard by its ID
+- **`signoz_fetch_dashboard_data`**: Fetch all panel data for a given dashboard by name and time range
+- **`signoz_fetch_apm_metrics`**: Retrieve standard APM metrics (request rate, error rate, latency, apdex) for a given service and time range
+- **`signoz_fetch_services`**: Fetch all instrumented services from Signoz with optional time range filtering
+- **`signoz_execute_clickhouse_query`**: Execute custom ClickHouse SQL queries via the Signoz API with time range support
+- **`signoz_execute_builder_query`**: Execute Signoz builder queries for custom metrics and aggregations with time range support
+- **`signoz_fetch_traces_or_logs`**: Fetch traces or logs from SigNoz using ClickHouse SQL
 
 ## Architecture
 
@@ -50,14 +50,27 @@ git clone https://github.com/your-org/signoz-mcp-server.git
 cd signoz-mcp-server
 ```
 
-2. Install dependencies:
+2. Install and update dependencies:
 ```bash
-go mod download
+go mod tidy
 ```
 
 3. Build the server:
 ```bash
-go build -o signoz-mcp-server cmd/server/main.go
+go build -o signoz-mcp-server ./cmd/server
+```
+
+4. (Optional) Get the absolute path for configuration:
+```bash
+pwd
+# This will show the full path to your binary: /path/to/signoz-mcp-server
+```
+
+5. Verify the installation:
+```bash
+# Test that the binary runs (it will start the MCP server)
+./signoz-mcp-server
+# Press Ctrl+C to stop the server
 ```
 
 ### Option 2: Install with Go
@@ -160,7 +173,7 @@ Add the server to your Claude Desktop configuration:
 {
   "mcpServers": {
     "signoz": {
-      "command": "/path/to/signoz-mcp-server",
+      "command": "/absolute/path/to/signoz-mcp-server",
       "env": {
         "SIGNOZ_MCP_SIGNOZ_URL": "https://your-signoz-instance.com",
         "SIGNOZ_MCP_SIGNOZ_API_KEY": "your-api-key"
@@ -170,6 +183,56 @@ Add the server to your Claude Desktop configuration:
 }
 ```
 
+**Note:** Replace `/absolute/path/to/signoz-mcp-server` with the full path to your built binary.
+
+### Integration with Cursor IDE
+
+Add the server to your Cursor IDE MCP configuration. Create or update your MCP configuration file:
+
+**For macOS/Linux** (`~/.cursor/mcp_servers.json`):
+```json
+{
+  "mcpServers": {
+    "signoz": {
+      "command": "/absolute/path/to/signoz-mcp-server",
+      "env": {
+        "SIGNOZ_MCP_SIGNOZ_URL": "https://your-signoz-instance.com",
+        "SIGNOZ_MCP_SIGNOZ_API_KEY": "your-api-key"
+      }
+    }
+  }
+}
+```
+
+**For Windows** (`%APPDATA%\Cursor\mcp_servers.json`):
+```json
+{
+  "mcpServers": {
+    "signoz": {
+      "command": "C:\\absolute\\path\\to\\signoz-mcp-server.exe",
+      "env": {
+        "SIGNOZ_MCP_SIGNOZ_URL": "https://your-signoz-instance.com",
+        "SIGNOZ_MCP_SIGNOZ_API_KEY": "your-api-key"
+      }
+    }
+  }
+}
+```
+
+**Configuration Notes:**
+- Replace `/absolute/path/to/signoz-mcp-server` with the full path to your built binary
+- The `SIGNOZ_MCP_SIGNOZ_API_KEY` is optional if your SigNoz instance doesn't require authentication
+- Ensure the binary has execute permissions (`chmod +x signoz-mcp-server` on Unix systems)
+
+**Using the Integration:**
+1. Restart Cursor IDE after updating the configuration
+2. The SigNoz tools will be automatically available in Cursor's AI assistant
+3. You can directly ask Cursor to use SigNoz commands like:
+   - "Test my SigNoz connection"
+   - "Show me all dashboards from SigNoz"
+   - "Get APM metrics for my-service"
+   - "Execute this ClickHouse query on SigNoz"
+
 ### Integration with Other MCP Clients
 
 The server implements the standard MCP protocol and can be used with any compatible MCP client. Refer to your client's documentation for specific integration instructions.
@@ -178,22 +241,22 @@ The server implements the standard MCP protocol and can be used with any compati
 
 ### Test Connection
 ```
-Use the test_connection tool to verify your Signoz instance is accessible.
+Use the signoz_test_connection tool to verify your Signoz instance is accessible.
 ```
 
 ### Fetch Dashboards
 ```
-Use fetch_dashboards to get a list of all available dashboards.
+Use signoz_fetch_dashboards to get a list of all available dashboards.
 ```
 
 ### Fetch Dashboard Details
 ```
-Use fetch_dashboard_details with dashboard_id: "your-dashboard-id" to get detailed information about a specific dashboard.
+Use signoz_fetch_dashboard_details with dashboard_id: "your-dashboard-id" to get detailed information about a specific dashboard.
 ```
 
 ### Fetch Dashboard Data
 ```
-Use fetch_dashboard_data with:
+Use signoz_fetch_dashboard_data with:
 - dashboard_name: "My Dashboard"
 - start_time: "2023-12-01T00:00:00Z"
 - end_time: "2023-12-01T01:00:00Z"
@@ -201,7 +264,7 @@ Use fetch_dashboard_data with:
 
 ### Fetch APM Metrics
 ```
-Use fetch_apm_metrics with:
+Use signoz_fetch_apm_metrics with:
 - service_name: "my-service"
 - start_time: "2023-12-01T00:00:00Z"
 - end_time: "2023-12-01T01:00:00Z"
@@ -209,7 +272,7 @@ Use fetch_apm_metrics with:
 
 ### Execute ClickHouse Query
 ```
-Use execute_clickhouse_query with:
+Use signoz_execute_clickhouse_query with:
 - sql: "SELECT * FROM signoz_traces.signoz_spans WHERE service_name = 'my-service' LIMIT 100"
 - start_time: "2023-12-01T00:00:00Z"
 - end_time: "2023-12-01T01:00:00Z"
@@ -305,7 +368,7 @@ export SIGNOZ_MCP_LOG_LEVEL="debug"
 
 ### Health Checks
 
-Use the `test_connection` tool to verify server health and Signoz connectivity.
+Use the `signoz_test_connection` tool to verify server health and Signoz connectivity.
 
 ## Contributing
 

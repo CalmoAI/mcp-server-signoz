@@ -51,7 +51,7 @@ func main() {
 	)
 
 	// Set up graceful shutdown
-	ctx, cancel := context.WithCancel(context.Background())
+	_, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
 	// Handle shutdown signals
@@ -62,22 +62,22 @@ func main() {
 		<-sigChan
 		deps.logger.Info("received shutdown signal")
 		cancel()
-		
+
 		if err := mcpServer.Shutdown(); err != nil {
 			deps.logger.Error("error shutting down MCP server",
-				deps.logger.With(deps.createField("error", err.Error()))...)
+				domain.Field{Key: "error", Value: err.Error()})
 		}
 	}()
 
 	deps.logger.Info("starting Signoz MCP server",
-		deps.createField("version", "1.0.0"),
-		deps.createField("signoz_url", configRepo.GetSignozURL()),
+		domain.Field{Key: "version", Value: "1.0.0"},
+		domain.Field{Key: "signoz_url", Value: configRepo.GetSignozURL()},
 	)
 
 	// Run the server
 	if err := mcpServer.Run(); err != nil && err != context.Canceled {
 		deps.logger.Error("MCP server error",
-			deps.createField("error", err.Error()))
+			domain.Field{Key: "error", Value: err.Error()})
 		os.Exit(1)
 	}
 
@@ -161,10 +161,10 @@ func (l SimpleLogger) shouldLog(level string) bool {
 		"error": 3,
 		"fatal": 4,
 	}
-	
+
 	currentLevel := levels[l.level]
 	targetLevel := levels[level]
-	
+
 	return targetLevel >= currentLevel
 }
 
@@ -172,10 +172,10 @@ func (l SimpleLogger) log(level string, msg string, fields ...SimpleField) {
 	if !l.shouldLog(level) {
 		return
 	}
-	
+
 	timestamp := time.Now().Format(time.RFC3339)
 	fmt.Printf("[%s] %s: %s", timestamp, strings.ToUpper(level), msg)
-	
+
 	for _, field := range fields {
 		fmt.Printf(" %s=%v", field.Key, field.Value)
 	}
@@ -237,10 +237,10 @@ func (NoOpTracer) StartSpan(ctx context.Context, name string, opts ...domain.Spa
 // NoOpSpan implements a no-op span
 type NoOpSpan struct{}
 
-func (NoOpSpan) SetAttribute(key string, value interface{}) {}
+func (NoOpSpan) SetAttribute(key string, value interface{})           {}
 func (NoOpSpan) SetStatus(code domain.StatusCode, description string) {}
-func (NoOpSpan) RecordError(err error, opts ...domain.EventOption) {}
-func (NoOpSpan) End() {}
+func (NoOpSpan) RecordError(err error, opts ...domain.EventOption)    {}
+func (NoOpSpan) End()                                                 {}
 
 // NoOpMetrics implements a no-op metrics
 type NoOpMetrics struct{}

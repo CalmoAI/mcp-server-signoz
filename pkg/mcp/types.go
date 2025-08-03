@@ -3,7 +3,6 @@ package mcp
 import (
 	"context"
 	"encoding/json"
-	"time"
 )
 
 // MCPVersion represents the MCP protocol version
@@ -54,9 +53,9 @@ type InitializeRequest struct {
 
 // InitializeResponse represents the initialize response
 type InitializeResponse struct {
-	ProtocolVersion string           `json:"protocolVersion"`
+	ProtocolVersion string             `json:"protocolVersion"`
 	Capabilities    ServerCapabilities `json:"capabilities"`
-	ServerInfo      ServerInfo       `json:"serverInfo"`
+	ServerInfo      ServerInfo         `json:"serverInfo"`
 }
 
 // Capabilities represents client capabilities
@@ -110,17 +109,17 @@ type ServerInfo struct {
 
 // Tool represents an MCP tool
 type Tool struct {
-	Name        string         `json:"name"`
-	Description string         `json:"description"`
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
 	InputSchema ToolInputSchema `json:"inputSchema"`
 }
 
 // ToolInputSchema represents the input schema for a tool
 type ToolInputSchema struct {
-	Type       string                 `json:"type"`
-	Properties map[string]Property    `json:"properties"`
-	Required   []string               `json:"required,omitempty"`
-	AdditionalProperties interface{} `json:"additionalProperties,omitempty"`
+	Type                 string              `json:"type"`
+	Properties           map[string]Property `json:"properties"`
+	Required             []string            `json:"required,omitempty"`
+	AdditionalProperties interface{}         `json:"additionalProperties,omitempty"`
 }
 
 // Property represents a schema property
@@ -180,13 +179,13 @@ const (
 type LoggingLevel string
 
 const (
-	LoggingLevelDebug   LoggingLevel = "debug"
-	LoggingLevelInfo    LoggingLevel = "info"
-	LoggingLevelNotice  LoggingLevel = "notice"
-	LoggingLevelWarning LoggingLevel = "warning"
-	LoggingLevelError   LoggingLevel = "error"
-	LoggingLevelCritical LoggingLevel = "critical"
-	LoggingLevelAlert   LoggingLevel = "alert"
+	LoggingLevelDebug     LoggingLevel = "debug"
+	LoggingLevelInfo      LoggingLevel = "info"
+	LoggingLevelNotice    LoggingLevel = "notice"
+	LoggingLevelWarning   LoggingLevel = "warning"
+	LoggingLevelError     LoggingLevel = "error"
+	LoggingLevelCritical  LoggingLevel = "critical"
+	LoggingLevelAlert     LoggingLevel = "alert"
 	LoggingLevelEmergency LoggingLevel = "emergency"
 )
 
@@ -336,20 +335,20 @@ type Handler interface {
 
 // Server represents an MCP server
 type Server struct {
-	Info         ServerInfo         `json:"info"`
-	Capabilities ServerCapabilities `json:"capabilities"`
-	Transport    Transport          `json:"-"`
-	Handler      Handler            `json:"-"`
-	Tools        map[string]Tool    `json:"-"`
+	Info         ServerInfo          `json:"info"`
+	Capabilities ServerCapabilities  `json:"capabilities"`
+	Transport    Transport           `json:"-"`
+	Handler      Handler             `json:"-"`
+	Tools        map[string]Tool     `json:"-"`
 	Resources    map[string]Resource `json:"-"`
-	Prompts      map[string]Prompt  `json:"-"`
+	Prompts      map[string]Prompt   `json:"-"`
 }
 
 // Client represents an MCP client
 type Client struct {
-	Info         ClientInfo  `json:"info"`
+	Info         ClientInfo   `json:"info"`
 	Capabilities Capabilities `json:"capabilities"`
-	Transport    Transport   `json:"-"`
+	Transport    Transport    `json:"-"`
 }
 
 // Context key types for request context
