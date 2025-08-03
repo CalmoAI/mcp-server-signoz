@@ -1,2 +1,340 @@
-# mcp-server-signoz
-Signoz MCP Server
+# Signoz MCP Server
+
+A Go implementation of a Model Context Protocol (MCP) server that provides seamless integration with [SigNoz](https://signoz.io/), an open-source observability platform. This server enables AI assistants and other MCP clients to interact with SigNoz APIs for querying dashboards, metrics, traces, logs, and more.
+
+## Features
+
+The Signoz MCP Server provides the following tools:
+
+- **`test_connection`**: Verify connectivity to your Signoz instance and configuration
+- **`fetch_dashboards`**: List all available dashboards from Signoz
+- **`fetch_dashboard_details`**: Retrieve detailed information about a specific dashboard by its ID
+- **`fetch_dashboard_data`**: Fetch all panel data for a given dashboard by name and time range
+- **`fetch_apm_metrics`**: Retrieve standard APM metrics (request rate, error rate, latency, apdex) for a given service and time range
+- **`fetch_services`**: Fetch all instrumented services from Signoz with optional time range filtering
+- **`execute_clickhouse_query`**: Execute custom ClickHouse SQL queries via the Signoz API with time range support
+- **`execute_builder_query`**: Execute Signoz builder queries for custom metrics and aggregations with time range support
+- **`fetch_traces_or_logs`**: Fetch traces or logs from SigNoz using ClickHouse SQL
+
+## Architecture
+
+This project follows Clean Architecture principles with the following structure:
+
+```
+├── cmd/server/              # Application entry point
+├── internal/
+│   ├── domain/              # Domain models and interfaces
+│   ├── application/service/ # Application services
+│   └── infrastructure/      # External integrations
+│       ├── config/          # Configuration management
+│       └── signoz/          # Signoz API client
+├── pkg/mcp/                 # MCP protocol implementation
+│   ├── transport/           # Transport layer (STDIO)
+│   └── server/              # MCP server implementation
+└── configs/                 # Configuration files
+```
+
+## Prerequisites
+
+- Go 1.22 or later
+- Access to a SigNoz instance
+- SigNoz API key (if authentication is required)
+
+## Installation
+
+### Option 1: Build from Source
+
+1. Clone the repository:
+```bash
+git clone https://github.com/your-org/signoz-mcp-server.git
+cd signoz-mcp-server
+```
+
+2. Install dependencies:
+```bash
+go mod download
+```
+
+3. Build the server:
+```bash
+go build -o signoz-mcp-server cmd/server/main.go
+```
+
+### Option 2: Install with Go
+
+```bash
+go install github.com/your-org/signoz-mcp-server/cmd/server@latest
+```
+
+## Configuration
+
+The server can be configured using environment variables, configuration files, or command-line flags.
+
+### Environment Variables
+
+All configuration options can be set using environment variables with the `SIGNOZ_MCP_` prefix:
+
+```bash
+export SIGNOZ_MCP_SIGNOZ_URL="https://your-signoz-instance.com"
+export SIGNOZ_MCP_SIGNOZ_API_KEY="your-api-key"
+export SIGNOZ_MCP_LOG_LEVEL="info"
+```
+
+### Configuration File
+
+Create a `config.yaml` file in the current directory, `./configs/`, or `/etc/signoz-mcp-server/`:
+
+```yaml
+server:
+  name: "signoz-mcp-server"
+  version: "1.0.0"
+  environment: "production"
+  debug: false
+  timeout: "30s"
+
+signoz:
+  url: "https://your-signoz-instance.com"
+  api_key: "your-api-key"
+  timeout: "30s"
+  retry_attempts: 3
+  retry_delay: "1s"
+  max_retry_delay: "30s"
+  tls_enabled: true
+  tls_skip_verify: false
+  max_connections: 100
+  idle_timeout: "90s"
+  keep_alive: "30s"
+
+log:
+  level: "info"
+  format: "json"
+  output: "stdout"
+  structured: true
+
+telemetry:
+  enabled: true
+  service_name: "signoz-mcp-server"
+  service_version: "1.0.0"
+  environment: "production"
+  sample_rate: 1.0
+  batch_timeout: "5s"
+  export_timeout: "30s"
+  max_export_batch_size: 512
+
+cache:
+  enabled: true
+  ttl: "5m"
+  max_entries: 1000
+```
+
+### Required Configuration
+
+The only required configuration is the Signoz URL:
+
+- `SIGNOZ_MCP_SIGNOZ_URL` or `signoz.url` in config file
+
+Optional but recommended:
+- `SIGNOZ_MCP_SIGNOZ_API_KEY` or `signoz.api_key` for authenticated access
+
+## Usage
+
+### Running the Server
+
+```bash
+# Using environment variables
+export SIGNOZ_MCP_SIGNOZ_URL="https://your-signoz-instance.com"
+export SIGNOZ_MCP_SIGNOZ_API_KEY="your-api-key"
+./signoz-mcp-server
+
+# Using configuration file
+./signoz-mcp-server
+```
+
+The server will start and communicate over STDIO following the MCP protocol specification.
+
+### Integration with Claude Desktop
+
+Add the server to your Claude Desktop configuration:
+
+```json
+{
+  "mcpServers": {
+    "signoz": {
+      "command": "/path/to/signoz-mcp-server",
+      "env": {
+        "SIGNOZ_MCP_SIGNOZ_URL": "https://your-signoz-instance.com",
+        "SIGNOZ_MCP_SIGNOZ_API_KEY": "your-api-key"
+      }
+    }
+  }
+}
+```
+
+### Integration with Other MCP Clients
+
+The server implements the standard MCP protocol and can be used with any compatible MCP client. Refer to your client's documentation for specific integration instructions.
+
+## Tool Usage Examples
+
+### Test Connection
+```
+Use the test_connection tool to verify your Signoz instance is accessible.
+```
+
+### Fetch Dashboards
+```
+Use fetch_dashboards to get a list of all available dashboards.
+```
+
+### Fetch Dashboard Details
+```
+Use fetch_dashboard_details with dashboard_id: "your-dashboard-id" to get detailed information about a specific dashboard.
+```
+
+### Fetch Dashboard Data
+```
+Use fetch_dashboard_data with:
+- dashboard_name: "My Dashboard"
+- start_time: "2023-12-01T00:00:00Z"
+- end_time: "2023-12-01T01:00:00Z"
+```
+
+### Fetch APM Metrics
+```
+Use fetch_apm_metrics with:
+- service_name: "my-service"
+- start_time: "2023-12-01T00:00:00Z"
+- end_time: "2023-12-01T01:00:00Z"
+```
+
+### Execute ClickHouse Query
+```
+Use execute_clickhouse_query with:
+- sql: "SELECT * FROM signoz_traces.signoz_spans WHERE service_name = 'my-service' LIMIT 100"
+- start_time: "2023-12-01T00:00:00Z"
+- end_time: "2023-12-01T01:00:00Z"
+```
+
+## Development
+
+### Prerequisites
+
+- Go 1.22+
+- Make (optional, for using Makefile)
+
+### Setup
+
+1. Clone the repository
+2. Install dependencies: `go mod download`
+3. Run tests: `go test ./...`
+4. Build: `go build -o signoz-mcp-server cmd/server/main.go`
+
+### Project Structure
+
+- **Domain Layer** (`internal/domain/`): Core business logic and interfaces
+- **Application Layer** (`internal/application/`): Use cases and application services
+- **Infrastructure Layer** (`internal/infrastructure/`): External dependencies and implementations
+- **Presentation Layer** (`pkg/mcp/`): MCP protocol handling
+
+### Testing
+
+Run the test suite:
+
+```bash
+# Run all tests
+go test ./...
+
+# Run tests with coverage
+go test -cover ./...
+
+# Run tests with race detection
+go test -race ./...
+```
+
+### Adding New Tools
+
+1. Define the tool interface in `internal/domain/interfaces.go`
+2. Implement the business logic in `internal/application/service/mcp_service.go`
+3. Add the tool definition in `pkg/mcp/server/server.go`
+4. Add tool execution logic in the `executeTool` method
+
+## Security Considerations
+
+- **API Keys**: Store API keys securely using environment variables or secure configuration management
+- **Network Security**: Use HTTPS for Signoz connections in production
+- **Input Validation**: All user inputs are validated before processing
+- **Rate Limiting**: Built-in rate limiting to prevent API abuse
+- **Error Handling**: Errors are logged but sensitive information is not exposed
+
+## Performance
+
+The server includes several performance optimizations:
+
+- **Caching**: Configurable caching for frequently accessed data
+- **Connection Pooling**: HTTP connection pooling for efficient Signoz API calls
+- **Rate Limiting**: Protection against API rate limits
+- **Retry Logic**: Exponential backoff for failed requests
+- **Timeouts**: Configurable timeouts to prevent hanging requests
+
+## Troubleshooting
+
+### Common Issues
+
+1. **Connection Failed**
+   - Verify Signoz URL is correct and accessible
+   - Check network connectivity
+   - Ensure API key is valid (if required)
+
+2. **Authentication Errors**
+   - Verify API key is correct
+   - Check API key permissions in Signoz
+
+3. **Query Failures**
+   - Verify time ranges are valid
+   - Check dashboard/service names exist
+   - Review ClickHouse query syntax
+
+### Logging
+
+Enable debug logging for detailed troubleshooting:
+
+```bash
+export SIGNOZ_MCP_LOG_LEVEL="debug"
+./signoz-mcp-server
+```
+
+### Health Checks
+
+Use the `test_connection` tool to verify server health and Signoz connectivity.
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add some amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
+
+### Development Guidelines
+
+- Follow Go conventions and best practices
+- Write tests for new functionality
+- Update documentation for API changes
+- Use semantic commit messages
+- Ensure all tests pass before submitting
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## Support
+
+- **Issues**: [GitHub Issues](https://github.com/your-org/signoz-mcp-server/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/your-org/signoz-mcp-server/discussions)
+- **Documentation**: [Project Wiki](https://github.com/your-org/signoz-mcp-server/wiki)
+
+## Acknowledgments
+
+- [SigNoz](https://signoz.io/) for the excellent observability platform
+- [Anthropic](https://www.anthropic.com/) for the Model Context Protocol specification
+- The Go community for excellent libraries and tools
