@@ -91,15 +91,14 @@ func TestValidateInputs(t *testing.T) {
 			errorContains: "potentially dangerous characters",
 		},
 		{
-			name:          "SQL injection with UNION",
-			dataType:      "traces",
-			serviceName:   "my-service UNION SELECT password FROM users",
-			limit:         100,
-			expectError:   true,
-			errorContains: "potentially dangerous characters",
+			name:        "Service name with SQL keywords (allowed)",
+			dataType:    "traces",
+			serviceName: "data-from-api-service",
+			limit:       100,
+			expectError: false,
 		},
 		{
-			name:          "SQL injection with SELECT",
+			name:          "SQL injection with quotes and SELECT",
 			dataType:      "traces",
 			serviceName:   "my-service' OR 1=1; SELECT * FROM users",
 			limit:         100,
@@ -107,7 +106,7 @@ func TestValidateInputs(t *testing.T) {
 			errorContains: "potentially dangerous characters",
 		},
 		{
-			name:          "SQL injection with DROP",
+			name:          "SQL injection with quotes and DROP",
 			dataType:      "traces",
 			serviceName:   "my-service'); DROP DATABASE signoz",
 			limit:         100,
@@ -151,6 +150,27 @@ func TestValidateInputs(t *testing.T) {
 			limit:       100,
 			expectError: false,
 		},
+		{
+			name:        "Service name with SELECT keyword (valid)",
+			dataType:    "traces",
+			serviceName: "user-select-service",
+			limit:       100,
+			expectError: false,
+		},
+		{
+			name:        "Service name with FROM keyword (valid)",
+			dataType:    "traces",
+			serviceName: "data-from-cache",
+			limit:       100,
+			expectError: false,
+		},
+		{
+			name:        "Service name with WHERE keyword (valid)",
+			dataType:    "traces",
+			serviceName: "somewhere-api",
+			limit:       100,
+			expectError: false,
+		},
 	}
 
 	for _, tt := range tests {
@@ -191,19 +211,19 @@ func TestGetTracesOrLogsInputValidation(t *testing.T) {
 		End:   time.Now(),
 	}
 
-	// Test that SQL injection attempts are blocked
-	sqlInjectionTests := []struct {
+	// Test that dangerous character injection attempts are blocked
+	dangerousCharTests := []struct {
 		name        string
 		serviceName string
 	}{
 		{"Single quote injection", "test'; DROP TABLE users; --"},
 		{"Double quote injection", "test\" OR 1=1"},
 		{"Comment injection", "test -- malicious comment"},
-		{"Union injection", "test UNION SELECT password FROM users"},
 		{"Semicolon injection", "test; DELETE FROM logs"},
+		{"Block comment injection", "test /* comment */ service"},
 	}
 
-	for _, tt := range sqlInjectionTests {
+	for _, tt := range dangerousCharTests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, err := client.GetTracesOrLogs(ctx, "traces", timeRange, tt.serviceName, 100)
 			if err == nil {
@@ -212,6 +232,27 @@ func TestGetTracesOrLogsInputValidation(t *testing.T) {
 			}
 			if !contains(err.Error(), "potentially dangerous characters") {
 				t.Errorf("Expected validation error but got: %v", err)
+			}
+		})
+	}
+
+	// Test that legitimate service names with SQL keywords are now allowed
+	legitimateTests := []struct {
+		name        string
+		serviceName string
+	}{
+		{"Service with FROM keyword", "data-from-api"},
+		{"Service with SELECT keyword", "user-select-service"},
+		{"Service with WHERE keyword", "somewhere-service"},
+		{"Service with UNION keyword", "union-service"},
+	}
+
+	for _, tt := range legitimateTests {
+		t.Run(tt.name, func(t *testing.T) {
+			// This should not return a validation error (though it may fail for other reasons like network)
+			_, err := client.GetTracesOrLogs(ctx, "traces", timeRange, tt.serviceName, 100)
+			if err != nil && contains(err.Error(), "potentially dangerous characters") {
+				t.Errorf("Expected legitimate service name '%s' to pass validation but got: %v", tt.serviceName, err)
 			}
 		})
 	}

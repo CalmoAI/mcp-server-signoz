@@ -745,8 +745,9 @@ func (c *Client) ExecuteBuilderQuery(ctx context.Context, query domain.BuilderQu
 
 // GetTracesOrLogs implements SignozRepository interface
 func (c *Client) GetTracesOrLogs(ctx context.Context, dataType string, timeRange domain.TimeRange, serviceName string, limit int) ([]domain.TraceLog, error) {
-	// Use ClickHouse SQL query with validation to prevent SQL injection
+	// Use ClickHouse SQL query with parameterization to prevent SQL injection
 	var tableName, sql string
+	var params map[string]interface{}
 
 	// Sanitize inputs
 	if err := c.validateInputs(dataType, serviceName, limit); err != nil {
@@ -758,21 +759,34 @@ func (c *Client) GetTracesOrLogs(ctx context.Context, dataType string, timeRange
 
 	if dataType == "traces" {
 		tableName = "signoz_traces.signoz_index_v2"
-		// Use simple string interpolation - validated inputs prevent injection
-		sql = fmt.Sprintf("SELECT traceID, spanID, serviceName, name, timestamp FROM %s WHERE serviceName = '%s' AND timestamp >= toDateTime64('%s', 3) AND timestamp <= toDateTime64('%s', 3) ORDER BY timestamp DESC LIMIT %d",
-			tableName, serviceName, startTime, endTime, limit)
+		// Use parameterized query to prevent SQL injection
+		sql = fmt.Sprintf("SELECT traceID, spanID, serviceName, name, timestamp FROM %s WHERE serviceName = {serviceName:String} AND timestamp >= toDateTime64({startTime:String}, 3) AND timestamp <= toDateTime64({endTime:String}, 3) ORDER BY timestamp DESC LIMIT {limit:UInt32}",
+			tableName)
+		params = map[string]interface{}{
+			"serviceName": serviceName,
+			"startTime":   startTime,
+			"endTime":     endTime,
+			"limit":       limit,
+		}
 	} else {
 		tableName = "signoz_logs.logs"
-		// Use simple string interpolation - validated inputs prevent injection
-		sql = fmt.Sprintf("SELECT id, timestamp, severity_text, body FROM %s WHERE service_name = '%s' AND timestamp >= toDateTime64('%s', 3) AND timestamp <= toDateTime64('%s', 3) ORDER BY timestamp DESC LIMIT %d",
-			tableName, serviceName, startTime, endTime, limit)
+		// Use parameterized query to prevent SQL injection
+		sql = fmt.Sprintf("SELECT id, timestamp, severity_text, body FROM %s WHERE service_name = {serviceName:String} AND timestamp >= toDateTime64({startTime:String}, 3) AND timestamp <= toDateTime64({endTime:String}, 3) ORDER BY timestamp DESC LIMIT {limit:UInt32}",
+			tableName)
+		params = map[string]interface{}{
+			"serviceName": serviceName,
+			"startTime":   startTime,
+			"endTime":     endTime,
+			"limit":       limit,
+		}
 	}
 
-	// Use the same payload structure as ClickHouse query
+	// Use the same payload structure as ClickHouse query with parameters
 	requestBody := map[string]interface{}{
 		"start":        timeRange.Start.UnixMilli(),
 		"end":          timeRange.End.UnixMilli(),
 		"step":         60,
+		"variables":    params, // Include parameters for safe query execution
 		"formatForWeb": true,
 		"compositeQuery": map[string]interface{}{
 			"queryType": "clickhouse_sql",
@@ -1020,17 +1034,14 @@ func (c *Client) validateInputs(dataType, serviceName string, limit int) error {
 		return fmt.Errorf("serviceName cannot be empty")
 	}
 
-	// Check for dangerous SQL injection patterns
-	dangerousPatterns := []string{
-		"'", "\"", ";", "--", "/*", "*/", "xp_", "sp_",
-		"DROP", "DELETE", "INSERT", "UPDATE", "ALTER", "CREATE",
-		"EXEC", "EXECUTE", "UNION", "SELECT", "FROM", "WHERE",
+	// Check for dangerous SQL injection characters (parameterized queries handle SQL keywords safely)
+	dangerousChars := []string{
+		"'", "\"", ";", "--", "/*", "*/",
 	}
 
-	upperServiceName := strings.ToUpper(serviceName)
-	for _, pattern := range dangerousPatterns {
-		if strings.Contains(upperServiceName, pattern) {
-			return fmt.Errorf("serviceName contains potentially dangerous characters or SQL keywords: '%s'", pattern)
+	for _, char := range dangerousChars {
+		if strings.Contains(serviceName, char) {
+			return fmt.Errorf("serviceName contains potentially dangerous characters: '%s'", char)
 		}
 	}
 
