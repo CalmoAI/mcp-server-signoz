@@ -70,7 +70,7 @@ func NewClient(cfg *config.SignozConfig) (*Client, error) {
 // TestConnection implements SignozRepository interface
 func (c *Client) TestConnection(ctx context.Context) (*domain.ConnectionStatus, error) {
 	start := time.Now()
-	
+
 	// Try to get version info
 	req, err := c.newRequest(ctx, "GET", "/api/v1/version", nil)
 	if err != nil {

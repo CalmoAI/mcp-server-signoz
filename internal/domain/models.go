@@ -59,15 +59,15 @@ type TimeRange struct {
 
 // Service represents an instrumented service
 type Service struct {
-	ServiceName   string            `json:"serviceName"`
-	Environment   string            `json:"environment"`
-	Tags          map[string]string `json:"tags"`
-	Operations    []string          `json:"operations"`
-	CallRate      float64           `json:"callRate"`
-	ErrorRate     float64           `json:"errorRate"`
-	P99Latency    float64           `json:"p99Latency"`
-	AvgLatency    float64           `json:"avgLatency"`
-	LastSeen      time.Time         `json:"lastSeen"`
+	ServiceName string            `json:"serviceName"`
+	Environment string            `json:"environment"`
+	Tags        map[string]string `json:"tags"`
+	Operations  []string          `json:"operations"`
+	CallRate    float64           `json:"callRate"`
+	ErrorRate   float64           `json:"errorRate"`
+	P99Latency  float64           `json:"p99Latency"`
+	AvgLatency  float64           `json:"avgLatency"`
+	LastSeen    time.Time         `json:"lastSeen"`
 }
 
 // APMMetrics represents APM metrics for a service
@@ -79,10 +79,10 @@ type APMMetrics struct {
 
 // Metric represents a single metric with its values over time
 type Metric struct {
-	Name        string        `json:"name"`
-	Unit        string        `json:"unit"`
-	Description string        `json:"description"`
-	DataPoints  []DataPoint   `json:"dataPoints"`
+	Name        string      `json:"name"`
+	Unit        string      `json:"unit"`
+	Description string      `json:"description"`
+	DataPoints  []DataPoint `json:"dataPoints"`
 }
 
 // DataPoint represents a single data point in a time series
@@ -114,10 +114,10 @@ type QueryMeta struct {
 
 // QueryStats represents query statistics
 type QueryStats struct {
-	ReadRows      int64 `json:"readRows"`
-	ReadBytes     int64 `json:"readBytes"`
-	WrittenRows   int64 `json:"writtenRows"`
-	WrittenBytes  int64 `json:"writtenBytes"`
+	ReadRows     int64 `json:"readRows"`
+	ReadBytes    int64 `json:"readBytes"`
+	WrittenRows  int64 `json:"writtenRows"`
+	WrittenBytes int64 `json:"writtenBytes"`
 }
 
 // TraceLog represents trace or log data
@@ -138,11 +138,11 @@ type TraceLog struct {
 
 // ConnectionStatus represents the status of Signoz connection
 type ConnectionStatus struct {
-	Connected   bool      `json:"connected"`
-	URL         string    `json:"url"`
-	Version     string    `json:"version,omitempty"`
-	LastChecked time.Time `json:"lastChecked"`
-	Error       string    `json:"error,omitempty"`
+	Connected   bool          `json:"connected"`
+	URL         string        `json:"url"`
+	Version     string        `json:"version,omitempty"`
+	LastChecked time.Time     `json:"lastChecked"`
+	Error       string        `json:"error,omitempty"`
 	Latency     time.Duration `json:"latency,omitempty"`
 }
 

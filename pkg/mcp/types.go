@@ -6,7 +6,7 @@ import (
 )
 
 // MCPVersion represents the MCP protocol version
-const MCPVersion = "2024-11-05"
+const MCPVersion = "2025-06-18"
 
 // MessageType represents different MCP message types
 type MessageType string

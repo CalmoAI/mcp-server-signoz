@@ -9,20 +9,20 @@ import (
 type SignozRepository interface {
 	// Connection management
 	TestConnection(ctx context.Context) (*ConnectionStatus, error)
-	
+
 	// Dashboard operations
 	GetDashboards(ctx context.Context) ([]Dashboard, error)
 	GetDashboardDetails(ctx context.Context, dashboardID string) (*Dashboard, error)
 	GetDashboardData(ctx context.Context, dashboardName string, timeRange TimeRange) (*DashboardData, error)
-	
+
 	// Service operations
 	GetServices(ctx context.Context, timeRange *TimeRange) ([]Service, error)
 	GetAPMMetrics(ctx context.Context, serviceName string, timeRange TimeRange) (*APMMetrics, error)
-	
+
 	// Query operations
 	ExecuteClickHouseQuery(ctx context.Context, query ClickHouseQuery) (*QueryResult, error)
 	ExecuteBuilderQuery(ctx context.Context, query BuilderQuery) (*QueryResult, error)
-	
+
 	// Trace and log operations
 	GetTracesOrLogs(ctx context.Context, dataType string, timeRange TimeRange, serviceName string, limit int) ([]TraceLog, error)
 }

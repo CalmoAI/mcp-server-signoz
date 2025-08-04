@@ -11,11 +11,11 @@ import (
 
 // Config represents the application configuration
 type Config struct {
-	Server ServerConfig `mapstructure:"server"`
-	Signoz SignozConfig `mapstructure:"signoz"`
-	Log    LogConfig    `mapstructure:"log"`
+	Server    ServerConfig    `mapstructure:"server"`
+	Signoz    SignozConfig    `mapstructure:"signoz"`
+	Log       LogConfig       `mapstructure:"log"`
 	Telemetry TelemetryConfig `mapstructure:"telemetry"`
-	Cache  CacheConfig  `mapstructure:"cache"`
+	Cache     CacheConfig     `mapstructure:"cache"`
 }
 
 // ServerConfig represents server configuration
@@ -29,17 +29,17 @@ type ServerConfig struct {
 
 // SignozConfig represents Signoz configuration
 type SignozConfig struct {
-	URL             string        `mapstructure:"url"`
-	APIKey          string        `mapstructure:"api_key"`
-	Timeout         time.Duration `mapstructure:"timeout"`
-	RetryAttempts   int           `mapstructure:"retry_attempts"`
-	RetryDelay      time.Duration `mapstructure:"retry_delay"`
-	MaxRetryDelay   time.Duration `mapstructure:"max_retry_delay"`
-	TLSEnabled      bool          `mapstructure:"tls_enabled"`
-	TLSSkipVerify   bool          `mapstructure:"tls_skip_verify"`
-	MaxConnections  int           `mapstructure:"max_connections"`
-	IdleTimeout     time.Duration `mapstructure:"idle_timeout"`
-	KeepAlive       time.Duration `mapstructure:"keep_alive"`
+	URL            string        `mapstructure:"url"`
+	APIKey         string        `mapstructure:"api_key"`
+	Timeout        time.Duration `mapstructure:"timeout"`
+	RetryAttempts  int           `mapstructure:"retry_attempts"`
+	RetryDelay     time.Duration `mapstructure:"retry_delay"`
+	MaxRetryDelay  time.Duration `mapstructure:"max_retry_delay"`
+	TLSEnabled     bool          `mapstructure:"tls_enabled"`
+	TLSSkipVerify  bool          `mapstructure:"tls_skip_verify"`
+	MaxConnections int           `mapstructure:"max_connections"`
+	IdleTimeout    time.Duration `mapstructure:"idle_timeout"`
+	KeepAlive      time.Duration `mapstructure:"keep_alive"`
 }
 
 // LogConfig represents logging configuration
@@ -52,16 +52,16 @@ type LogConfig struct {
 
 // TelemetryConfig represents telemetry configuration
 type TelemetryConfig struct {
-	Enabled           bool          `mapstructure:"enabled"`
-	ServiceName       string        `mapstructure:"service_name"`
-	ServiceVersion    string        `mapstructure:"service_version"`
-	Environment       string        `mapstructure:"environment"`
-	TraceEndpoint     string        `mapstructure:"trace_endpoint"`
-	MetricsEndpoint   string        `mapstructure:"metrics_endpoint"`
-	SampleRate        float64       `mapstructure:"sample_rate"`
-	BatchTimeout      time.Duration `mapstructure:"batch_timeout"`
-	ExportTimeout     time.Duration `mapstructure:"export_timeout"`
-	MaxExportBatchSize int          `mapstructure:"max_export_batch_size"`
+	Enabled            bool          `mapstructure:"enabled"`
+	ServiceName        string        `mapstructure:"service_name"`
+	ServiceVersion     string        `mapstructure:"service_version"`
+	Environment        string        `mapstructure:"environment"`
+	TraceEndpoint      string        `mapstructure:"trace_endpoint"`
+	MetricsEndpoint    string        `mapstructure:"metrics_endpoint"`
+	SampleRate         float64       `mapstructure:"sample_rate"`
+	BatchTimeout       time.Duration `mapstructure:"batch_timeout"`
+	ExportTimeout      time.Duration `mapstructure:"export_timeout"`
+	MaxExportBatchSize int           `mapstructure:"max_export_batch_size"`
 }
 
 // CacheConfig represents cache configuration
@@ -143,7 +143,7 @@ func (r *Repository) setDefaults() {
 	// Log defaults
 	viper.SetDefault("log.level", "info")
 	viper.SetDefault("log.format", "json")
-	viper.SetDefault("log.output", "stdout")
+	viper.SetDefault("log.output", "stderr")
 	viper.SetDefault("log.structured", true)
 
 	// Telemetry defaults
