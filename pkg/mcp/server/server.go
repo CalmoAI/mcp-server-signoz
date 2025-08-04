@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -86,11 +87,18 @@ func (s *Server) Run() error {
 			s.logger.Info("shutting down MCP server")
 			return s.ctx.Err()
 		default:
+			// Add a small timeout to prevent hanging
 			message, err := s.transport.Receive()
 			if err != nil {
+				if err == io.EOF {
+					s.logger.Info("received EOF, shutting down gracefully")
+					return nil
+				}
 				s.logger.Error("failed to receive message",
 					domain.Field{Key: "error", Value: err.Error()},
 				)
+				// Add a small delay to prevent tight error loops
+				time.Sleep(100 * time.Millisecond)
 				continue
 			}
 
@@ -98,8 +106,8 @@ func (s *Server) Run() error {
 				continue
 			}
 
-			// Handle message in a goroutine to avoid blocking
-			go s.handleMessage(message)
+			// Handle message synchronously to ensure response is sent before reading next message
+			s.handleMessage(message)
 		}
 	}
 }

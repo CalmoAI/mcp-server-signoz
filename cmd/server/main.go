@@ -18,15 +18,49 @@ import (
 	"github.com/your-org/signoz-mcp-server/pkg/mcp/transport"
 )
 
+// TransportMode represents the transport mode for the MCP server
+type TransportMode string
+
+const (
+	TransportModeStdio TransportMode = "stdio"
+	// Future transport modes can be added here:
+	// TransportModeHTTP TransportMode = "http"
+	// TransportModeTCP  TransportMode = "tcp"
+)
+
+// detectTransportMode determines the transport mode from command line arguments
+func detectTransportMode() TransportMode {
+	// Parse command line arguments manually to avoid interfering with flag package
+	// if it's used elsewhere in the future
+	args := os.Args[1:] // Skip program name
+
+	// Check for explicit stdio argument
+	for _, arg := range args {
+		if arg == "stdio" {
+			return TransportModeStdio
+		}
+	}
+
+	// Default to stdio for MCP servers (most common case)
+	return TransportModeStdio
+}
+
+// isStdioMode returns true if the server is running in stdio mode
+func isStdioMode(mode TransportMode) bool {
+	return mode == TransportModeStdio
+}
+
 func main() {
+	// Detect transport mode early
+	transportMode := detectTransportMode()
 	// Load configuration
 	configRepo := config.NewRepository()
 	if err := configRepo.Load(); err != nil {
 		log.Fatalf("Failed to load configuration: %v", err)
 	}
 
-	// Initialize dependencies
-	deps, err := initializeDependencies(configRepo)
+	// Initialize dependencies with transport mode awareness
+	deps, err := initializeDependencies(configRepo, transportMode)
 	if err != nil {
 		log.Fatalf("Failed to initialize dependencies: %v", err)
 	}
@@ -86,13 +120,14 @@ func main() {
 
 // dependencies holds all initialized dependencies
 type dependencies struct {
-	configRepo   *config.Repository
-	signozClient *signoz.Client
-	logger       SimpleLogger
-	tracer       NoOpTracer
-	metrics      NoOpMetrics
-	cache        NoOpCache
-	transport    *transport.StdioTransport
+	configRepo    *config.Repository
+	signozClient  *signoz.Client
+	logger        StdioAwareLogger
+	tracer        NoOpTracer
+	metrics       NoOpMetrics
+	cache         NoOpCache
+	transport     *transport.StdioTransport
+	transportMode TransportMode
 }
 
 func (d *dependencies) cleanup() {
@@ -106,13 +141,14 @@ func (d *dependencies) createField(key string, value interface{}) SimpleField {
 }
 
 // initializeDependencies initializes all application dependencies
-func initializeDependencies(configRepo *config.Repository) (*dependencies, error) {
+func initializeDependencies(configRepo *config.Repository, transportMode TransportMode) (*dependencies, error) {
 	deps := &dependencies{
-		configRepo: configRepo,
+		configRepo:    configRepo,
+		transportMode: transportMode,
 	}
 
-	// Initialize logger
-	deps.logger = NewSimpleLogger(configRepo.GetLogConfig().Level)
+	// Initialize stdio-aware logger
+	deps.logger = NewStdioAwareLogger(configRepo.GetLogConfig().Level, transportMode)
 
 	// Initialize tracer (no-op for now)
 	deps.tracer = NoOpTracer{}
@@ -138,9 +174,11 @@ func initializeDependencies(configRepo *config.Repository) (*dependencies, error
 
 // Simple implementations for the interfaces to get the server running
 
-// SimpleLogger implements a basic logger
-type SimpleLogger struct {
-	level string
+// StdioAwareLogger implements a logger that adapts its behavior based on transport mode
+type StdioAwareLogger struct {
+	level         string
+	transportMode TransportMode
+	forceStderr   bool
 }
 
 // SimpleField represents a log field
@@ -149,11 +187,16 @@ type SimpleField struct {
 	Value interface{}
 }
 
-func NewSimpleLogger(level string) SimpleLogger {
-	return SimpleLogger{level: strings.ToLower(level)}
+// NewStdioAwareLogger creates a new stdio-aware logger
+func NewStdioAwareLogger(level string, transportMode TransportMode) StdioAwareLogger {
+	return StdioAwareLogger{
+		level:         strings.ToLower(level),
+		transportMode: transportMode,
+		forceStderr:   isStdioMode(transportMode), // Force stderr when in stdio mode
+	}
 }
 
-func (l SimpleLogger) shouldLog(level string) bool {
+func (l StdioAwareLogger) shouldLog(level string) bool {
 	levels := map[string]int{
 		"debug": 0,
 		"info":  1,
@@ -168,21 +211,33 @@ func (l SimpleLogger) shouldLog(level string) bool {
 	return targetLevel >= currentLevel
 }
 
-func (l SimpleLogger) log(level string, msg string, fields ...SimpleField) {
+func (l StdioAwareLogger) log(level string, msg string, fields ...SimpleField) {
 	if !l.shouldLog(level) {
 		return
 	}
 
 	timestamp := time.Now().Format(time.RFC3339)
-	fmt.Printf("[%s] %s: %s", timestamp, strings.ToUpper(level), msg)
 
-	for _, field := range fields {
-		fmt.Printf(" %s=%v", field.Key, field.Value)
+	// Always write to stderr when in stdio mode to avoid interfering with MCP protocol
+	// For other transport modes, could potentially use different outputs
+	if l.forceStderr || l.transportMode == TransportModeStdio {
+		fmt.Fprintf(os.Stderr, "[%s] %s: %s", timestamp, strings.ToUpper(level), msg)
+		for _, field := range fields {
+			fmt.Fprintf(os.Stderr, " %s=%v", field.Key, field.Value)
+		}
+		fmt.Fprintln(os.Stderr)
+	} else {
+		// Future: could route to different outputs for other transport modes
+		// For now, default to stderr for safety
+		fmt.Fprintf(os.Stderr, "[%s] %s: %s", timestamp, strings.ToUpper(level), msg)
+		for _, field := range fields {
+			fmt.Fprintf(os.Stderr, " %s=%v", field.Key, field.Value)
+		}
+		fmt.Fprintln(os.Stderr)
 	}
-	fmt.Println()
 }
 
-func (l SimpleLogger) Debug(msg string, fields ...domain.Field) {
+func (l StdioAwareLogger) Debug(msg string, fields ...domain.Field) {
 	simpleFields := make([]SimpleField, len(fields))
 	for i, f := range fields {
 		simpleFields[i] = SimpleField{Key: f.Key, Value: f.Value}
@@ -190,7 +245,7 @@ func (l SimpleLogger) Debug(msg string, fields ...domain.Field) {
 	l.log("debug", msg, simpleFields...)
 }
 
-func (l SimpleLogger) Info(msg string, fields ...domain.Field) {
+func (l StdioAwareLogger) Info(msg string, fields ...domain.Field) {
 	simpleFields := make([]SimpleField, len(fields))
 	for i, f := range fields {
 		simpleFields[i] = SimpleField{Key: f.Key, Value: f.Value}
@@ -198,7 +253,7 @@ func (l SimpleLogger) Info(msg string, fields ...domain.Field) {
 	l.log("info", msg, simpleFields...)
 }
 
-func (l SimpleLogger) Warn(msg string, fields ...domain.Field) {
+func (l StdioAwareLogger) Warn(msg string, fields ...domain.Field) {
 	simpleFields := make([]SimpleField, len(fields))
 	for i, f := range fields {
 		simpleFields[i] = SimpleField{Key: f.Key, Value: f.Value}
@@ -206,7 +261,7 @@ func (l SimpleLogger) Warn(msg string, fields ...domain.Field) {
 	l.log("warn", msg, simpleFields...)
 }
 
-func (l SimpleLogger) Error(msg string, fields ...domain.Field) {
+func (l StdioAwareLogger) Error(msg string, fields ...domain.Field) {
 	simpleFields := make([]SimpleField, len(fields))
 	for i, f := range fields {
 		simpleFields[i] = SimpleField{Key: f.Key, Value: f.Value}
@@ -214,7 +269,7 @@ func (l SimpleLogger) Error(msg string, fields ...domain.Field) {
 	l.log("error", msg, simpleFields...)
 }
 
-func (l SimpleLogger) Fatal(msg string, fields ...domain.Field) {
+func (l StdioAwareLogger) Fatal(msg string, fields ...domain.Field) {
 	simpleFields := make([]SimpleField, len(fields))
 	for i, f := range fields {
 		simpleFields[i] = SimpleField{Key: f.Key, Value: f.Value}
@@ -223,8 +278,18 @@ func (l SimpleLogger) Fatal(msg string, fields ...domain.Field) {
 	os.Exit(1)
 }
 
-func (l SimpleLogger) With(fields ...domain.Field) domain.Logger {
+func (l StdioAwareLogger) With(fields ...domain.Field) domain.Logger {
 	return l // For simplicity, return self
+}
+
+// GetTransportMode returns the current transport mode
+func (l StdioAwareLogger) GetTransportMode() TransportMode {
+	return l.transportMode
+}
+
+// IsStdioMode returns true if the logger is in stdio mode
+func (l StdioAwareLogger) IsStdioMode() bool {
+	return l.forceStderr
 }
 
 // NoOpTracer implements a no-op tracer

@@ -14,8 +14,8 @@ import (
 
 // StdioTransport implements MCP transport over stdin/stdout
 type StdioTransport struct {
-	stdin  io.Reader
-	stdout io.Writer
+	stdin   io.Reader
+	stdout  io.Writer
 	scanner *bufio.Scanner
 	writer  *bufio.Writer
 	mu      sync.Mutex
@@ -93,7 +93,18 @@ func (t *StdioTransport) Receive() (*mcp.MCPMessage, error) {
 
 	line := t.scanner.Bytes()
 	if len(line) == 0 {
-		return t.Receive() // Skip empty lines
+		// Skip empty lines by trying to read the next line
+		// But avoid infinite recursion by checking if there's more to read
+		if !t.scanner.Scan() {
+			if err := t.scanner.Err(); err != nil {
+				return nil, fmt.Errorf("failed to read from stdin: %w", err)
+			}
+			return nil, io.EOF
+		}
+		line = t.scanner.Bytes()
+		if len(line) == 0 {
+			return nil, io.EOF // Two empty lines in a row, return EOF
+		}
 	}
 
 	// Parse the JSON message
