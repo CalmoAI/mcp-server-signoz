@@ -3,6 +3,7 @@ package test
 import (
 	"bytes"
 	"encoding/json"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -240,9 +241,9 @@ func (m *MockDataGenerator) GenerateDashboards(count int) []domain.Dashboard {
 	dashboards := make([]domain.Dashboard, count)
 	for i := 0; i < count; i++ {
 		dashboards[i] = domain.Dashboard{
-			ID:          "dashboard-" + string(rune(i+'1')),
-			Name:        "Dashboard " + string(rune(i+'1')),
-			Description: "Test dashboard number " + string(rune(i+'1')),
+					ID:          "dashboard-" + strconv.Itoa(i+1),
+		Name:        "Dashboard " + strconv.Itoa(i+1),
+		Description: "Test dashboard number " + strconv.Itoa(i+1),
 			Tags:        []string{"test", "dashboard"},
 			CreatedAt:   time.Now().Add(-time.Duration(i+1) * time.Hour),
 			UpdatedAt:   time.Now(),
@@ -258,9 +259,9 @@ func (m *MockDataGenerator) GenerateServices(count int) []domain.Service {
 
 	for i := 0; i < count; i++ {
 		services[i] = domain.Service{
-			ServiceName: serviceNames[i%len(serviceNames)] + "-" + string(rune(i+'1')),
+			ServiceName: serviceNames[i%len(serviceNames)] + "-" + strconv.Itoa(i+1),
 			Environment: "test",
-			Tags:        map[string]string{"version": "1." + string(rune(i+'0')) + ".0"},
+			Tags:        map[string]string{"version": "1." + strconv.Itoa(i) + ".0"},
 			Operations:  []string{"GET /api/test", "POST /api/test"},
 			CallRate:    100.0 + float64(i),
 			ErrorRate:   0.01 * float64(i),
@@ -280,20 +281,20 @@ func (m *MockDataGenerator) GenerateTraces(count int, serviceName string) []doma
 
 	for i := 0; i < count; i++ {
 		traces[i] = domain.TraceLog{
-			ID:        "trace-" + string(rune(i)) + string(rune(i)) + string(rune(i)),
+			ID:        "trace-" + strconv.Itoa(i),
 			Timestamp: time.Now().Add(-time.Duration(i) * time.Minute),
 			Service:   serviceName,
 			Operation: operations[i%len(operations)],
 			Duration:  time.Duration(100+i*10) * time.Millisecond,
 			Status:    statuses[i%len(statuses)],
-			Message:   "Trace message " + string(rune(i+'1')),
+			Message:   "Trace message " + strconv.Itoa(i+1),
 			Attributes: map[string]interface{}{
-				"user_id":       "user-" + string(rune(i+'1')),
+				"user_id":       "user-" + strconv.Itoa(i+1),
 				"request_size":  1024 + i*100,
 				"response_size": 2048 + i*200,
 			},
-			SpanID:   "span-" + string(rune(i)) + string(rune(i)) + string(rune(i)),
-			TraceID:  "trace-" + string(rune(i)) + string(rune(i)) + string(rune(i)),
+					SpanID:   "span-" + strconv.Itoa(i),
+		TraceID:  "trace-" + strconv.Itoa(i),
 			ParentID: "",
 		}
 	}
@@ -308,7 +309,7 @@ func (m *MockDataGenerator) GenerateQueryResult(rowCount int) *domain.QueryResul
 	for i := 0; i < rowCount; i++ {
 		rows[i] = []interface{}{
 			baseTime.Add(time.Duration(i) * time.Minute).Unix(),
-			"service-" + string(rune(i%5+'1')),
+			"service-" + strconv.Itoa(i%5+1),
 			100.0 + float64(i)*1.5,
 			200 + (i%10)*10, // HTTP status codes
 		}
