@@ -702,30 +702,48 @@ func (c *Client) ExecuteBuilderQuery(ctx context.Context, query domain.BuilderQu
 
 // GetTracesOrLogs implements SignozRepository interface
 func (c *Client) GetTracesOrLogs(ctx context.Context, dataType string, timeRange domain.TimeRange, serviceName string, limit int) ([]domain.TraceLog, error) {
-	// Use ClickHouse SQL query like Python code for traces/logs
+	// Use ClickHouse SQL query with parameterization to prevent SQL injection
 	var tableName, sql string
-	if dataType == "traces" {
-		tableName = "signoz_traces.signoz_index_v2"
-		sql = fmt.Sprintf("SELECT traceID, spanID, serviceName, name, timestamp FROM %s WHERE serviceName = '%s' AND timestamp >= toDateTime64('%s', 3) AND timestamp <= toDateTime64('%s', 3) ORDER BY timestamp DESC LIMIT %d",
-			tableName, serviceName,
-			timeRange.Start.Format("2006-01-02 15:04:05"),
-			timeRange.End.Format("2006-01-02 15:04:05"),
-			limit)
-	} else {
-		tableName = "signoz_logs.logs"
-		sql = fmt.Sprintf("SELECT id, timestamp, severity_text, body FROM %s WHERE service_name = '%s' AND timestamp >= toDateTime64('%s', 3) AND timestamp <= toDateTime64('%s', 3) ORDER BY timestamp DESC LIMIT %d",
-			tableName, serviceName,
-			timeRange.Start.Format("2006-01-02 15:04:05"),
-			timeRange.End.Format("2006-01-02 15:04:05"),
-			limit)
+	var params map[string]interface{}
+
+	// Sanitize inputs
+	if err := c.validateInputs(dataType, serviceName, limit); err != nil {
+		return nil, fmt.Errorf("invalid input parameters: %w", err)
 	}
 
-	// Use the same payload structure as ClickHouse query
+	startTime := timeRange.Start.Format("2006-01-02 15:04:05")
+	endTime := timeRange.End.Format("2006-01-02 15:04:05")
+
+	if dataType == "traces" {
+		tableName = "signoz_traces.signoz_index_v2"
+		// Use parameterized query to prevent SQL injection
+		sql = fmt.Sprintf("SELECT traceID, spanID, serviceName, name, timestamp FROM %s WHERE serviceName = {serviceName:String} AND timestamp >= toDateTime64({startTime:String}, 3) AND timestamp <= toDateTime64({endTime:String}, 3) ORDER BY timestamp DESC LIMIT {limit:UInt32}",
+			tableName)
+		params = map[string]interface{}{
+			"serviceName": serviceName,
+			"startTime":   startTime,
+			"endTime":     endTime,
+			"limit":       limit,
+		}
+	} else {
+		tableName = "signoz_logs.logs"
+		// Use parameterized query to prevent SQL injection
+		sql = fmt.Sprintf("SELECT id, timestamp, severity_text, body FROM %s WHERE service_name = {serviceName:String} AND timestamp >= toDateTime64({startTime:String}, 3) AND timestamp <= toDateTime64({endTime:String}, 3) ORDER BY timestamp DESC LIMIT {limit:UInt32}",
+			tableName)
+		params = map[string]interface{}{
+			"serviceName": serviceName,
+			"startTime":   startTime,
+			"endTime":     endTime,
+			"limit":       limit,
+		}
+	}
+
+	// Use the same payload structure as ClickHouse query with parameters
 	requestBody := map[string]interface{}{
 		"start":        timeRange.Start.UnixMilli(),
 		"end":          timeRange.End.UnixMilli(),
 		"step":         60,
-		"variables":    map[string]interface{}{},
+		"variables":    params, // Include parameters for safe query execution
 		"formatForWeb": true,
 		"compositeQuery": map[string]interface{}{
 			"queryType": "clickhouse_sql",
@@ -959,6 +977,40 @@ func min(a, b time.Duration) time.Duration {
 		return a
 	}
 	return b
+}
+
+// validateInputs validates input parameters to prevent SQL injection and other attacks
+func (c *Client) validateInputs(dataType, serviceName string, limit int) error {
+	// Validate dataType
+	if dataType != "traces" && dataType != "logs" {
+		return fmt.Errorf("invalid dataType: must be 'traces' or 'logs', got '%s'", dataType)
+	}
+
+	// Validate serviceName - prevent SQL injection attempts
+	if serviceName == "" {
+		return fmt.Errorf("serviceName cannot be empty")
+	}
+
+	// Check for dangerous SQL injection patterns
+	dangerousPatterns := []string{
+		"'", "\"", ";", "--", "/*", "*/", "xp_", "sp_",
+		"DROP", "DELETE", "INSERT", "UPDATE", "ALTER", "CREATE",
+		"EXEC", "EXECUTE", "UNION", "SELECT", "FROM", "WHERE",
+	}
+
+	upperServiceName := strings.ToUpper(serviceName)
+	for _, pattern := range dangerousPatterns {
+		if strings.Contains(upperServiceName, pattern) {
+			return fmt.Errorf("serviceName contains potentially dangerous characters or SQL keywords: '%s'", pattern)
+		}
+	}
+
+	// Validate limit
+	if limit <= 0 || limit > 10000 {
+		return fmt.Errorf("limit must be between 1 and 10000, got %d", limit)
+	}
+
+	return nil
 }
 
 // Ensure Client implements SignozRepository interface
