@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"path"
-	"strconv"
 	"strings"
 	"time"
 
@@ -18,6 +17,16 @@ import (
 	"github.com/your-org/signoz-mcp-server/internal/infrastructure/config"
 	"golang.org/x/time/rate"
 )
+
+// Helper function to safely get string from map
+func getString(m map[string]interface{}, key string) string {
+	if val, ok := m[key]; ok {
+		if str, ok := val.(string); ok {
+			return str
+		}
+	}
+	return ""
+}
 
 // Client implements the SignozRepository interface
 type Client struct {
@@ -295,18 +304,28 @@ func (c *Client) GetDashboardData(ctx context.Context, dashboardName string, tim
 
 // GetServices implements SignozRepository interface
 func (c *Client) GetServices(ctx context.Context, timeRange *domain.TimeRange) ([]domain.Service, error) {
-	params := url.Values{}
-	if timeRange != nil {
-		params.Set("start", strconv.FormatInt(timeRange.Start.Unix(), 10))
-		params.Set("end", strconv.FormatInt(timeRange.End.Unix(), 10))
+	// Create JSON payload like the Python code
+	payload := map[string]interface{}{
+		"tags": []string{}, // Empty tags array as in Python
 	}
+
+	// SigNoz API requires start and end times, use default if not provided
+	var startNs, endNs int64
+	if timeRange != nil {
+		startNs = timeRange.Start.UnixNano()
+		endNs = timeRange.End.UnixNano()
+	} else {
+		// Default to last 24 hours (like Python code default_hours=24)
+		now := time.Now()
+		endNs = now.UnixNano()
+		startNs = now.Add(-24 * time.Hour).UnixNano()
+	}
+
+	payload["start"] = fmt.Sprintf("%d", startNs)
+	payload["end"] = fmt.Sprintf("%d", endNs)
 
 	endpoint := "/api/v1/services"
-	if len(params) > 0 {
-		endpoint += "?" + params.Encode()
-	}
-
-	req, err := c.newRequest(ctx, "GET", endpoint, nil)
+	req, err := c.newRequest(ctx, "POST", endpoint, payload)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -317,26 +336,25 @@ func (c *Client) GetServices(ctx context.Context, timeRange *domain.TimeRange) (
 	}
 	defer resp.Body.Close()
 
-	var response struct {
-		Data []struct {
-			ServiceName string            `json:"serviceName"`
-			Environment string            `json:"environment"`
-			Tags        map[string]string `json:"tags"`
-			Operations  []string          `json:"operations"`
-			CallRate    float64           `json:"callRate"`
-			ErrorRate   float64           `json:"errorRate"`
-			P99Latency  float64           `json:"p99Latency"`
-			AvgLatency  float64           `json:"avgLatency"`
-			LastSeen    time.Time         `json:"lastSeen"`
-		} `json:"data"`
+	// SigNoz returns an array directly, not wrapped in a "data" field
+	var responseData []struct {
+		ServiceName string            `json:"serviceName"`
+		Environment string            `json:"environment"`
+		Tags        map[string]string `json:"tags"`
+		Operations  []string          `json:"operations"`
+		CallRate    float64           `json:"callRate"`
+		ErrorRate   float64           `json:"errorRate"`
+		P99Latency  float64           `json:"p99Latency"`
+		AvgLatency  float64           `json:"avgLatency"`
+		LastSeen    time.Time         `json:"lastSeen"`
 	}
 
-	if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
+	if err := json.NewDecoder(resp.Body).Decode(&responseData); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	services := make([]domain.Service, len(response.Data))
-	for i, s := range response.Data {
+	services := make([]domain.Service, len(responseData))
+	for i, s := range responseData {
 		services[i] = domain.Service{
 			ServiceName: s.ServiceName,
 			Environment: s.Environment,
@@ -355,14 +373,61 @@ func (c *Client) GetServices(ctx context.Context, timeRange *domain.TimeRange) (
 
 // GetAPMMetrics implements SignozRepository interface
 func (c *Client) GetAPMMetrics(ctx context.Context, serviceName string, timeRange domain.TimeRange) (*domain.APMMetrics, error) {
-	requestBody := map[string]interface{}{
-		"serviceName": serviceName,
-		"start":       timeRange.Start.Unix(),
-		"end":         timeRange.End.Unix(),
-		"metrics":     []string{"request_rate", "error_rate", "latency", "apdex"},
+	// Use /api/v4/query_range with builder query structure like Python code
+	builderQueries := map[string]interface{}{
+		"A": map[string]interface{}{
+			"dataSource":        "metrics",
+			"aggregateOperator": "sum_rate",
+			"aggregateAttribute": map[string]interface{}{
+				"key":      "signoz_latency.count",
+				"dataType": "float64",
+				"isColumn": true,
+				"type":     "",
+			},
+			"timeAggregation":  "rate",
+			"spaceAggregation": "sum",
+			"functions":        []interface{}{},
+			"filters": map[string]interface{}{
+				"items": []interface{}{
+					map[string]interface{}{
+						"key": map[string]interface{}{
+							"key":      "service.name",
+							"dataType": "string",
+							"isColumn": false,
+							"type":     "resource",
+						},
+						"op":    "IN",
+						"value": []string{serviceName},
+					},
+				},
+				"op": "AND",
+			},
+			"expression":   "A",
+			"disabled":     false,
+			"stepInterval": 60,
+			"having":       []interface{}{},
+			"limit":        nil,
+			"orderBy":      []interface{}{},
+			"groupBy":      []interface{}{},
+			"legend":       "Request Rate",
+			"reduceTo":     "avg",
+			"queryName":    "A",
+		},
 	}
 
-	req, err := c.newRequest(ctx, "POST", "/api/v1/metrics/apm", requestBody)
+	requestBody := map[string]interface{}{
+		"start":     timeRange.Start.UnixMilli(),
+		"end":       timeRange.End.UnixMilli(),
+		"step":      60,
+		"variables": map[string]interface{}{},
+		"compositeQuery": map[string]interface{}{
+			"queryType":      "builder",
+			"panelType":      "graph",
+			"builderQueries": builderQueries,
+		},
+	}
+
+	req, err := c.newRequest(ctx, "POST", "/api/v4/query_range", requestBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -418,14 +483,29 @@ func (c *Client) GetAPMMetrics(ctx context.Context, serviceName string, timeRang
 
 // ExecuteClickHouseQuery implements SignozRepository interface
 func (c *Client) ExecuteClickHouseQuery(ctx context.Context, query domain.ClickHouseQuery) (*domain.QueryResult, error) {
+	// Use the same payload structure as Python code with /api/v4/query_range
 	requestBody := map[string]interface{}{
-		"sql":    query.SQL,
-		"start":  query.TimeRange.Start.Unix(),
-		"end":    query.TimeRange.End.Unix(),
-		"params": query.Params,
+		"start":        query.TimeRange.Start.UnixMilli(),
+		"end":          query.TimeRange.End.UnixMilli(),
+		"step":         60, // Default step
+		"variables":    map[string]interface{}{},
+		"formatForWeb": true,
+		"compositeQuery": map[string]interface{}{
+			"queryType": "clickhouse_sql",
+			"panelType": "table",
+			"fillGaps":  false,
+			"chQueries": map[string]interface{}{
+				"A": map[string]interface{}{
+					"name":     "A",
+					"legend":   "",
+					"disabled": false,
+					"query":    query.SQL,
+				},
+			},
+		},
 	}
 
-	req, err := c.newRequest(ctx, "POST", "/api/v1/query/clickhouse", requestBody)
+	req, err := c.newRequest(ctx, "POST", "/api/v4/query_range", requestBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -436,39 +516,112 @@ func (c *Client) ExecuteClickHouseQuery(ctx context.Context, query domain.ClickH
 	}
 	defer resp.Body.Close()
 
-	var response struct {
-		Data struct {
-			Columns []struct {
-				Name string `json:"name"`
-				Type string `json:"type"`
-			} `json:"columns"`
-			Rows       [][]interface{} `json:"rows"`
-			Statistics struct {
-				ReadRows     int64 `json:"read_rows"`
-				ReadBytes    int64 `json:"read_bytes"`
-				WrittenRows  int64 `json:"written_rows"`
-				WrittenBytes int64 `json:"written_bytes"`
-			} `json:"statistics"`
-			ExecutionTime int64  `json:"execution_time_ms"`
-			QueryID       string `json:"query_id"`
-		} `json:"data"`
-	}
-
-	if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
+	// Decode the v4 API response
+	var rawResponse map[string]interface{}
+	if err := json.NewDecoder(resp.Body).Decode(&rawResponse); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	d := response.Data
-	columns := make([]domain.ColumnInfo, len(d.Columns))
-	for i, col := range d.Columns {
-		columns[i] = domain.ColumnInfo{
-			Name: col.Name,
-			Type: col.Type,
+	// Extract data - try multiple common v4 API response patterns
+	var columns []domain.ColumnInfo
+	var rows [][]interface{}
+
+	// Pattern 1: Direct data with result array
+	if data, ok := rawResponse["data"]; ok {
+		if dataMap, ok := data.(map[string]interface{}); ok {
+			// Try pattern: data.result[0].table.{columns,rows}
+			if result, ok := dataMap["result"]; ok {
+				if resultArray, ok := result.([]interface{}); ok && len(resultArray) > 0 {
+					if firstResult, ok := resultArray[0].(map[string]interface{}); ok {
+						if table, ok := firstResult["table"]; ok {
+							if tableMap, ok := table.(map[string]interface{}); ok {
+								// Extract columns
+								if cols, ok := tableMap["columns"]; ok {
+									if colArray, ok := cols.([]interface{}); ok {
+										columns = make([]domain.ColumnInfo, len(colArray))
+										for i, col := range colArray {
+											if colMap, ok := col.(map[string]interface{}); ok {
+												columns[i] = domain.ColumnInfo{
+													Name: getString(colMap, "name"),
+													Type: getString(colMap, "type"),
+												}
+											}
+										}
+									}
+								}
+
+								// Extract rows
+								if rowsData, ok := tableMap["rows"]; ok {
+									if rowArray, ok := rowsData.([]interface{}); ok {
+										rows = make([][]interface{}, len(rowArray))
+										for i, row := range rowArray {
+											if rowSlice, ok := row.([]interface{}); ok {
+												rows[i] = rowSlice
+											} else {
+												// Handle single values or different row formats
+												rows[i] = []interface{}{row}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+
+			// Pattern 2: Direct columns and rows in data
+			if len(columns) == 0 {
+				if cols, ok := dataMap["columns"]; ok {
+					if colArray, ok := cols.([]interface{}); ok {
+						columns = make([]domain.ColumnInfo, len(colArray))
+						for i, col := range colArray {
+							if colMap, ok := col.(map[string]interface{}); ok {
+								columns[i] = domain.ColumnInfo{
+									Name: getString(colMap, "name"),
+									Type: getString(colMap, "type"),
+								}
+							}
+						}
+					}
+				}
+
+				if rowsData, ok := dataMap["rows"]; ok {
+					if rowArray, ok := rowsData.([]interface{}); ok {
+						rows = make([][]interface{}, len(rowArray))
+						for i, row := range rowArray {
+							if rowSlice, ok := row.([]interface{}); ok {
+								rows[i] = rowSlice
+							} else {
+								// Handle single values or different row formats
+								rows[i] = []interface{}{row}
+							}
+						}
+					}
+				}
+			}
 		}
 	}
 
-	return &domain.QueryResult{
+	// Create a simplified data structure
+	d := struct {
+		Columns       []domain.ColumnInfo
+		Rows          [][]interface{}
+		Statistics    struct{ ReadRows, ReadBytes, WrittenRows, WrittenBytes int64 }
+		ExecutionTime int64
+		QueryID       string
+	}{
 		Columns: columns,
+		Rows:    rows,
+		Statistics: struct{ ReadRows, ReadBytes, WrittenRows, WrittenBytes int64 }{
+			ReadRows: 0, ReadBytes: 0, WrittenRows: 0, WrittenBytes: 0,
+		},
+		ExecutionTime: 0,
+		QueryID:       "",
+	}
+
+	return &domain.QueryResult{
+		Columns: d.Columns,
 		Rows:    d.Rows,
 		Meta: domain.QueryMeta{
 			QueryID:       d.QueryID,
@@ -486,19 +639,47 @@ func (c *Client) ExecuteClickHouseQuery(ctx context.Context, query domain.ClickH
 
 // ExecuteBuilderQuery implements SignozRepository interface
 func (c *Client) ExecuteBuilderQuery(ctx context.Context, query domain.BuilderQuery) (*domain.QueryResult, error) {
-	requestBody := map[string]interface{}{
-		"queryType":   query.QueryType,
-		"metricName":  query.MetricName,
-		"aggregation": query.Aggregation,
-		"filters":     query.Filters,
-		"groupBy":     query.GroupBy,
-		"start":       query.TimeRange.Start.Unix(),
-		"end":         query.TimeRange.End.Unix(),
-		"step":        int(query.Step.Seconds()),
-		"options":     query.Options,
+	// Use /api/v4/query_range with builder query structure
+	builderQueries := map[string]interface{}{
+		"A": map[string]interface{}{
+			"dataSource":        "metrics",
+			"aggregateOperator": query.Aggregation,
+			"aggregateAttribute": map[string]interface{}{
+				"key":      query.MetricName,
+				"dataType": "float64",
+				"isColumn": true,
+				"type":     "",
+			},
+			"timeAggregation":  query.Aggregation,
+			"spaceAggregation": query.Aggregation,
+			"functions":        []interface{}{},
+			"filters":          query.Filters,
+			"expression":       "A",
+			"disabled":         false,
+			"stepInterval":     int(query.Step.Seconds()),
+			"having":           []interface{}{},
+			"limit":            nil,
+			"orderBy":          []interface{}{},
+			"groupBy":          query.GroupBy,
+			"legend":           query.MetricName,
+			"reduceTo":         "avg",
+			"queryName":        "A",
+		},
 	}
 
-	req, err := c.newRequest(ctx, "POST", "/api/v1/query/builder", requestBody)
+	requestBody := map[string]interface{}{
+		"start":     query.TimeRange.Start.UnixMilli(),
+		"end":       query.TimeRange.End.UnixMilli(),
+		"step":      int(query.Step.Seconds()),
+		"variables": map[string]interface{}{},
+		"compositeQuery": map[string]interface{}{
+			"queryType":      "builder",
+			"panelType":      "graph",
+			"builderQueries": builderQueries,
+		},
+	}
+
+	req, err := c.newRequest(ctx, "POST", "/api/v4/query_range", requestBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -547,20 +728,65 @@ func (c *Client) ExecuteBuilderQuery(ctx context.Context, query domain.BuilderQu
 
 // GetTracesOrLogs implements SignozRepository interface
 func (c *Client) GetTracesOrLogs(ctx context.Context, dataType string, timeRange domain.TimeRange, serviceName string, limit int) ([]domain.TraceLog, error) {
+	// Use ClickHouse SQL query with parameterization to prevent SQL injection
+	var tableName, sql string
+	var params map[string]interface{}
+
+	// Sanitize inputs
+	if err := c.validateInputs(dataType, serviceName, limit); err != nil {
+		return nil, fmt.Errorf("invalid input parameters: %w", err)
+	}
+
+	startTime := timeRange.Start.Format("2006-01-02 15:04:05")
+	endTime := timeRange.End.Format("2006-01-02 15:04:05")
+
+	if dataType == "traces" {
+		tableName = "signoz_traces.signoz_index_v2"
+		// Use parameterized query to prevent SQL injection
+		sql = fmt.Sprintf("SELECT traceID, spanID, serviceName, name, timestamp FROM %s WHERE serviceName = {serviceName:String} AND timestamp >= toDateTime64({startTime:String}, 3) AND timestamp <= toDateTime64({endTime:String}, 3) ORDER BY timestamp DESC LIMIT {limit:UInt32}",
+			tableName)
+		params = map[string]interface{}{
+			"serviceName": serviceName,
+			"startTime":   startTime,
+			"endTime":     endTime,
+			"limit":       limit,
+		}
+	} else {
+		tableName = "signoz_logs.logs"
+		// Use parameterized query to prevent SQL injection
+		sql = fmt.Sprintf("SELECT id, timestamp, severity_text, body FROM %s WHERE service_name = {serviceName:String} AND timestamp >= toDateTime64({startTime:String}, 3) AND timestamp <= toDateTime64({endTime:String}, 3) ORDER BY timestamp DESC LIMIT {limit:UInt32}",
+			tableName)
+		params = map[string]interface{}{
+			"serviceName": serviceName,
+			"startTime":   startTime,
+			"endTime":     endTime,
+			"limit":       limit,
+		}
+	}
+
+	// Use the same payload structure as ClickHouse query with parameters
 	requestBody := map[string]interface{}{
-		"dataType":    dataType,
-		"start":       timeRange.Start.Unix(),
-		"end":         timeRange.End.Unix(),
-		"serviceName": serviceName,
-		"limit":       limit,
+		"start":        timeRange.Start.UnixMilli(),
+		"end":          timeRange.End.UnixMilli(),
+		"step":         60,
+		"variables":    params, // Include parameters for safe query execution
+		"formatForWeb": true,
+		"compositeQuery": map[string]interface{}{
+			"queryType": "clickhouse_sql",
+			"panelType": "table",
+			"fillGaps":  false,
+			"chQueries": map[string]interface{}{
+				"A": map[string]interface{}{
+					"name":     "A",
+					"legend":   "",
+					"disabled": false,
+					"query":    sql,
+				},
+			},
+		},
 	}
 
-	endpoint := "/api/v1/traces"
-	if dataType == "logs" {
-		endpoint = "/api/v1/logs"
-	}
-
-	req, err := c.newRequest(ctx, "POST", endpoint, requestBody)
+	req, err := c.newRequest(ctx, "POST", "/api/v4/query_range", requestBody)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -571,42 +797,64 @@ func (c *Client) GetTracesOrLogs(ctx context.Context, dataType string, timeRange
 	}
 	defer resp.Body.Close()
 
+	// v4 API returns a different response structure similar to ClickHouse
 	var response struct {
-		Data []struct {
-			ID         string                 `json:"id"`
-			Timestamp  int64                  `json:"timestamp"`
-			Service    string                 `json:"service"`
-			Operation  string                 `json:"operation,omitempty"`
-			Duration   int64                  `json:"duration,omitempty"`
-			Status     string                 `json:"status"`
-			Message    string                 `json:"message,omitempty"`
-			Attributes map[string]interface{} `json:"attributes"`
-			SpanID     string                 `json:"spanId,omitempty"`
-			TraceID    string                 `json:"traceId,omitempty"`
-			ParentID   string                 `json:"parentId,omitempty"`
-		} `json:"data"`
+		Data map[string]interface{} `json:"data"`
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	result := make([]domain.TraceLog, len(response.Data))
-	for i, item := range response.Data {
-		result[i] = domain.TraceLog{
-			Type:       dataType,
-			ID:         item.ID,
-			Timestamp:  time.Unix(item.Timestamp/1000, (item.Timestamp%1000)*1000000),
-			Service:    item.Service,
-			Operation:  item.Operation,
-			Duration:   time.Duration(item.Duration) * time.Nanosecond,
-			Status:     item.Status,
-			Message:    item.Message,
-			Attributes: item.Attributes,
-			SpanID:     item.SpanID,
-			TraceID:    item.TraceID,
-			ParentID:   item.ParentID,
+	// Extract rows from the v4 API response
+	var result []domain.TraceLog
+
+	if response.Data != nil {
+		if rowData, ok := response.Data["rows"]; ok {
+			if rowArray, ok := rowData.([]interface{}); ok {
+				result = make([]domain.TraceLog, len(rowArray))
+				for i, row := range rowArray {
+					if rowSlice, ok := row.([]interface{}); ok && len(rowSlice) > 0 {
+						// Parse based on the SQL query structure
+						item := domain.TraceLog{
+							Type:       dataType,
+							Timestamp:  time.Now(), // Default if parsing fails
+							Service:    serviceName,
+							Attributes: make(map[string]interface{}),
+						}
+
+						// Extract data based on dataType and query structure
+						if dataType == "traces" && len(rowSlice) >= 5 {
+							// traceID, spanID, serviceName, name, timestamp
+							if traceID, ok := rowSlice[0].(string); ok {
+								item.TraceID = traceID
+							}
+							if spanID, ok := rowSlice[1].(string); ok {
+								item.SpanID = spanID
+							}
+							if name, ok := rowSlice[3].(string); ok {
+								item.Operation = name
+							}
+						} else if dataType == "logs" && len(rowSlice) >= 4 {
+							// id, timestamp, severity_text, body
+							if id, ok := rowSlice[0].(string); ok {
+								item.ID = id
+							}
+							if body, ok := rowSlice[3].(string); ok {
+								item.Message = body
+							}
+						}
+
+						result[i] = item
+					}
+				}
+			}
 		}
+	}
+
+	// If no rows found, return empty slice
+	if result == nil {
+		result = []domain.TraceLog{}
 	}
 
 	return result, nil
@@ -638,7 +886,7 @@ func (c *Client) newRequest(ctx context.Context, method, endpoint string, body i
 
 	// Set authentication header if API key is provided
 	if c.apiKey != "" {
-		req.Header.Set("Authorization", "Bearer "+c.apiKey)
+		req.Header.Set("SIGNOZ-API-KEY", c.apiKey)
 	}
 
 	return req, nil
@@ -700,8 +948,8 @@ func (c *Client) getPanelData(ctx context.Context, panel domain.Panel, timeRange
 	// In a real implementation, you would parse the panel query and execute it appropriately
 	requestBody := map[string]interface{}{
 		"query": panel.Query,
-		"start": timeRange.Start.Unix(),
-		"end":   timeRange.End.Unix(),
+		"start": timeRange.Start.UnixMilli(), // Use milliseconds like Python
+		"end":   timeRange.End.UnixMilli(),   // Use milliseconds like Python
 	}
 
 	req, err := c.newRequest(ctx, "POST", "/api/v1/query/panel", requestBody)
@@ -755,6 +1003,37 @@ func min(a, b time.Duration) time.Duration {
 		return a
 	}
 	return b
+}
+
+// validateInputs validates input parameters to prevent SQL injection and other attacks
+func (c *Client) validateInputs(dataType, serviceName string, limit int) error {
+	// Validate dataType
+	if dataType != "traces" && dataType != "logs" {
+		return fmt.Errorf("invalid dataType: must be 'traces' or 'logs', got '%s'", dataType)
+	}
+
+	// Validate serviceName - prevent SQL injection attempts
+	if serviceName == "" {
+		return fmt.Errorf("serviceName cannot be empty")
+	}
+
+	// Check for dangerous SQL injection characters (parameterized queries handle SQL keywords safely)
+	dangerousChars := []string{
+		"'", "\"", ";", "--", "/*", "*/",
+	}
+
+	for _, char := range dangerousChars {
+		if strings.Contains(serviceName, char) {
+			return fmt.Errorf("serviceName contains potentially dangerous characters: '%s'", char)
+		}
+	}
+
+	// Validate limit
+	if limit <= 0 || limit > 10000 {
+		return fmt.Errorf("limit must be between 1 and 10000, got %d", limit)
+	}
+
+	return nil
 }
 
 // Ensure Client implements SignozRepository interface
