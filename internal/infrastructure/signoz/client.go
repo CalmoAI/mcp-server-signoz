@@ -438,15 +438,6 @@ func (c *Client) GetAPMMetrics(ctx context.Context, serviceName string, timeRang
 	}
 	defer resp.Body.Close()
 
-	// Read and debug the raw response first
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read response body: %w", err)
-	}
-
-	// Debug: log the actual response structure
-	fmt.Printf("DEBUG: APM Metrics API Response: %s\n", string(bodyBytes))
-
 	var response struct {
 		Data struct {
 			Metrics map[string]struct {
@@ -461,7 +452,7 @@ func (c *Client) GetAPMMetrics(ctx context.Context, serviceName string, timeRang
 		} `json:"data"`
 	}
 
-	if err := json.Unmarshal(bodyBytes, &response); err != nil {
+	if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
@@ -525,17 +516,9 @@ func (c *Client) ExecuteClickHouseQuery(ctx context.Context, query domain.ClickH
 	}
 	defer resp.Body.Close()
 
-	// Read and debug the raw response first
-	bodyBytes, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read response body: %w", err)
-	}
-
-	// Debug: log the actual response structure
-	fmt.Printf("DEBUG: ClickHouse API Response: %s\n", string(bodyBytes))
-
+	// Decode the v4 API response
 	var rawResponse map[string]interface{}
-	if err := json.Unmarshal(bodyBytes, &rawResponse); err != nil {
+	if err := json.NewDecoder(resp.Body).Decode(&rawResponse); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
