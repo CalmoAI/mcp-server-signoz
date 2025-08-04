@@ -438,6 +438,15 @@ func (c *Client) GetAPMMetrics(ctx context.Context, serviceName string, timeRang
 	}
 	defer resp.Body.Close()
 
+	// Read and debug the raw response first
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read response body: %w", err)
+	}
+
+	// Debug: log the actual response structure
+	fmt.Printf("DEBUG: APM Metrics API Response: %s\n", string(bodyBytes))
+
 	var response struct {
 		Data struct {
 			Metrics map[string]struct {
@@ -452,7 +461,7 @@ func (c *Client) GetAPMMetrics(ctx context.Context, serviceName string, timeRang
 		} `json:"data"`
 	}
 
-	if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
+	if err := json.Unmarshal(bodyBytes, &response); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
@@ -516,59 +525,93 @@ func (c *Client) ExecuteClickHouseQuery(ctx context.Context, query domain.ClickH
 	}
 	defer resp.Body.Close()
 
-	// v4 API returns data in a different format - let's examine the raw response
-	var rawResponse map[string]interface{}
+	// Read and debug the raw response first
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read response body: %w", err)
+	}
 
-	if err := json.NewDecoder(resp.Body).Decode(&rawResponse); err != nil {
+	// Debug: log the actual response structure
+	fmt.Printf("DEBUG: ClickHouse API Response: %s\n", string(bodyBytes))
+
+	var rawResponse map[string]interface{}
+	if err := json.Unmarshal(bodyBytes, &rawResponse); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
 
-	// Extract data from whatever structure the v4 API actually returns
+	// Extract data - try multiple common v4 API response patterns
 	var columns []domain.ColumnInfo
 	var rows [][]interface{}
 
-	// Try different possible response structures
+	// Pattern 1: Direct data with result array
 	if data, ok := rawResponse["data"]; ok {
 		if dataMap, ok := data.(map[string]interface{}); ok {
-			// Try to find result array
+			// Try pattern: data.result[0].table.{columns,rows}
 			if result, ok := dataMap["result"]; ok {
 				if resultArray, ok := result.([]interface{}); ok && len(resultArray) > 0 {
-					// Look for query result with queryName "A"
-					for _, item := range resultArray {
-						if itemMap, ok := item.(map[string]interface{}); ok {
-							if queryName, ok := itemMap["queryName"].(string); ok && queryName == "A" {
-								// Found our query result, extract table data
-								if table, ok := itemMap["table"]; ok {
-									if tableMap, ok := table.(map[string]interface{}); ok {
-										// Extract columns
-										if cols, ok := tableMap["columns"]; ok {
-											if colArray, ok := cols.([]interface{}); ok {
-												columns = make([]domain.ColumnInfo, len(colArray))
-												for i, col := range colArray {
-													if colMap, ok := col.(map[string]interface{}); ok {
-														columns[i] = domain.ColumnInfo{
-															Name: getString(colMap, "name"),
-															Type: getString(colMap, "type"),
-														}
-													}
-												}
-											}
-										}
-
-										// Extract rows
-										if rowsData, ok := tableMap["rows"]; ok {
-											if rowArray, ok := rowsData.([]interface{}); ok {
-												rows = make([][]interface{}, len(rowArray))
-												for i, row := range rowArray {
-													if rowSlice, ok := row.([]interface{}); ok {
-														rows[i] = rowSlice
-													}
+					if firstResult, ok := resultArray[0].(map[string]interface{}); ok {
+						if table, ok := firstResult["table"]; ok {
+							if tableMap, ok := table.(map[string]interface{}); ok {
+								// Extract columns
+								if cols, ok := tableMap["columns"]; ok {
+									if colArray, ok := cols.([]interface{}); ok {
+										columns = make([]domain.ColumnInfo, len(colArray))
+										for i, col := range colArray {
+											if colMap, ok := col.(map[string]interface{}); ok {
+												columns[i] = domain.ColumnInfo{
+													Name: getString(colMap, "name"),
+													Type: getString(colMap, "type"),
 												}
 											}
 										}
 									}
 								}
-								break
+
+								// Extract rows
+								if rowsData, ok := tableMap["rows"]; ok {
+									if rowArray, ok := rowsData.([]interface{}); ok {
+										rows = make([][]interface{}, len(rowArray))
+										for i, row := range rowArray {
+											if rowSlice, ok := row.([]interface{}); ok {
+												rows[i] = rowSlice
+											} else {
+												// Handle single values or different row formats
+												rows[i] = []interface{}{row}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+
+			// Pattern 2: Direct columns and rows in data
+			if len(columns) == 0 {
+				if cols, ok := dataMap["columns"]; ok {
+					if colArray, ok := cols.([]interface{}); ok {
+						columns = make([]domain.ColumnInfo, len(colArray))
+						for i, col := range colArray {
+							if colMap, ok := col.(map[string]interface{}); ok {
+								columns[i] = domain.ColumnInfo{
+									Name: getString(colMap, "name"),
+									Type: getString(colMap, "type"),
+								}
+							}
+						}
+					}
+				}
+
+				if rowsData, ok := dataMap["rows"]; ok {
+					if rowArray, ok := rowsData.([]interface{}); ok {
+						rows = make([][]interface{}, len(rowArray))
+						for i, row := range rowArray {
+							if rowSlice, ok := row.([]interface{}); ok {
+								rows[i] = rowSlice
+							} else {
+								// Handle single values or different row formats
+								rows[i] = []interface{}{row}
 							}
 						}
 					}
@@ -702,9 +745,8 @@ func (c *Client) ExecuteBuilderQuery(ctx context.Context, query domain.BuilderQu
 
 // GetTracesOrLogs implements SignozRepository interface
 func (c *Client) GetTracesOrLogs(ctx context.Context, dataType string, timeRange domain.TimeRange, serviceName string, limit int) ([]domain.TraceLog, error) {
-	// Use ClickHouse SQL query with parameterization to prevent SQL injection
+	// Use ClickHouse SQL query with validation to prevent SQL injection
 	var tableName, sql string
-	var params map[string]interface{}
 
 	// Sanitize inputs
 	if err := c.validateInputs(dataType, serviceName, limit); err != nil {
@@ -716,34 +758,21 @@ func (c *Client) GetTracesOrLogs(ctx context.Context, dataType string, timeRange
 
 	if dataType == "traces" {
 		tableName = "signoz_traces.signoz_index_v2"
-		// Use parameterized query to prevent SQL injection
-		sql = fmt.Sprintf("SELECT traceID, spanID, serviceName, name, timestamp FROM %s WHERE serviceName = {serviceName:String} AND timestamp >= toDateTime64({startTime:String}, 3) AND timestamp <= toDateTime64({endTime:String}, 3) ORDER BY timestamp DESC LIMIT {limit:UInt32}",
-			tableName)
-		params = map[string]interface{}{
-			"serviceName": serviceName,
-			"startTime":   startTime,
-			"endTime":     endTime,
-			"limit":       limit,
-		}
+		// Use simple string interpolation - validated inputs prevent injection
+		sql = fmt.Sprintf("SELECT traceID, spanID, serviceName, name, timestamp FROM %s WHERE serviceName = '%s' AND timestamp >= toDateTime64('%s', 3) AND timestamp <= toDateTime64('%s', 3) ORDER BY timestamp DESC LIMIT %d",
+			tableName, serviceName, startTime, endTime, limit)
 	} else {
 		tableName = "signoz_logs.logs"
-		// Use parameterized query to prevent SQL injection
-		sql = fmt.Sprintf("SELECT id, timestamp, severity_text, body FROM %s WHERE service_name = {serviceName:String} AND timestamp >= toDateTime64({startTime:String}, 3) AND timestamp <= toDateTime64({endTime:String}, 3) ORDER BY timestamp DESC LIMIT {limit:UInt32}",
-			tableName)
-		params = map[string]interface{}{
-			"serviceName": serviceName,
-			"startTime":   startTime,
-			"endTime":     endTime,
-			"limit":       limit,
-		}
+		// Use simple string interpolation - validated inputs prevent injection
+		sql = fmt.Sprintf("SELECT id, timestamp, severity_text, body FROM %s WHERE service_name = '%s' AND timestamp >= toDateTime64('%s', 3) AND timestamp <= toDateTime64('%s', 3) ORDER BY timestamp DESC LIMIT %d",
+			tableName, serviceName, startTime, endTime, limit)
 	}
 
-	// Use the same payload structure as ClickHouse query with parameters
+	// Use the same payload structure as ClickHouse query
 	requestBody := map[string]interface{}{
 		"start":        timeRange.Start.UnixMilli(),
 		"end":          timeRange.End.UnixMilli(),
 		"step":         60,
-		"variables":    params, // Include parameters for safe query execution
 		"formatForWeb": true,
 		"compositeQuery": map[string]interface{}{
 			"queryType": "clickhouse_sql",
