@@ -62,6 +62,7 @@ COVERAGE=false
 BENCHMARKS=false
 INTEGRATION=false
 UNIT_ONLY=false
+QUICK=false
 PACKAGE=""
 
 while [[ $# -gt 0 ]]; do
@@ -86,6 +87,10 @@ while [[ $# -gt 0 ]]; do
             UNIT_ONLY=true
             shift
             ;;
+        -q|--quick)
+            QUICK=true
+            shift
+            ;;
         -p|--package)
             PACKAGE="$2"
             shift 2
@@ -98,6 +103,7 @@ while [[ $# -gt 0 ]]; do
             echo "  -b, --benchmarks   Run benchmark tests"
             echo "  -i, --integration  Run integration tests only"
             echo "  -u, --unit-only    Run unit tests only"
+            echo "  -q, --quick        Quick mode (skip slow validations, for pre-commit)"
             echo "  -p, --package PKG  Run tests for specific package"
             echo "  -h, --help         Show this help message"
             exit 0
@@ -198,8 +204,8 @@ fi
 MCP_VALIDATION_STATUS="skipped"
 TOOL_VALIDATION_STATUS="skipped"
 
-# Only run MCP protocol validation for full server tests, not for individual packages  
-if [ "$TEST_PACKAGES" = "./..." ] || [[ "$TEST_PACKAGES" == *"./cmd/server"* ]]; then
+# Only run MCP protocol validation for full server tests, not for individual packages, and not in quick mode
+if [ "$QUICK" = false ] && ([ "$TEST_PACKAGES" = "./..." ] || [[ "$TEST_PACKAGES" == *"./cmd/server"* ]]); then
     print_section "🧪 MCP Protocol Validation"
 
     # Test MCP protocol compliance
@@ -233,12 +239,16 @@ EOF
     fi
 else
     print_section "🧪 MCP Protocol Validation"
-    echo "Skipped (not testing full server - only testing: $TEST_PACKAGES)"
+    if [ "$QUICK" = true ]; then
+        echo "Skipped (quick mode enabled for pre-commit)"
+    else
+        echo "Skipped (not testing full server - only testing: $TEST_PACKAGES)"
+    fi
     MCP_VALIDATION_STATUS="skipped"
 fi
 
-# Only run tool validation for full server tests, not for individual packages
-if [ "$TEST_PACKAGES" = "./..." ] || [[ "$TEST_PACKAGES" == *"./cmd/server"* ]]; then
+# Only run tool validation for full server tests, not for individual packages, and not in quick mode
+if [ "$QUICK" = false ] && ([ "$TEST_PACKAGES" = "./..." ] || [[ "$TEST_PACKAGES" == *"./cmd/server"* ]]); then
     print_section "🔧 Tool Validation"
 
     # Validate that all expected tools are present
@@ -306,7 +316,11 @@ EOF
     fi
 else
     print_section "🔧 Tool Validation"
-    echo "Skipped (not testing full server - only testing: $TEST_PACKAGES)"
+    if [ "$QUICK" = true ]; then
+        echo "Skipped (quick mode enabled for pre-commit)"
+    else
+        echo "Skipped (not testing full server - only testing: $TEST_PACKAGES)"
+    fi
     TOOL_VALIDATION_STATUS="skipped"
 fi
 
@@ -389,5 +403,6 @@ echo "  Unit tests only:     $0 --unit-only"
 echo "  Integration tests:   $0 --integration"  
 echo "  With coverage:       $0 --coverage"
 echo "  With benchmarks:     $0 --benchmarks"
+echo "  Quick mode:          $0 --quick"
 echo "  Specific package:    $0 --package pkg/mcp"
 echo
