@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"encoding/json"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -59,7 +60,7 @@ func BenchmarkToolsListResponse(b *testing.B) {
 	tools := make([]Tool, 10)
 	for i := 0; i < 10; i++ {
 		tools[i] = Tool{
-			Name:        "test_tool_" + string(rune(i+'0')),
+			Name:        "test_tool_" + strconv.Itoa(i),
 			Description: "A test tool for benchmarking purposes",
 			InputSchema: ToolInputSchema{
 				Type: "object",
@@ -256,8 +257,8 @@ func BenchmarkLargePayload(b *testing.B) {
 
 	for i := 0; i < 100; i++ {
 		panel := map[string]interface{}{
-			"panel_id":    "panel-" + string(rune(i)),
-			"title":       "Panel " + string(rune(i)),
+			"panel_id":    "panel-" + strconv.Itoa(i),
+			"title":       "Panel " + strconv.Itoa(i),
 			"description": "A detailed panel with lots of data points and configuration options",
 			"data": map[string]interface{}{
 				"series": make([]map[string]interface{}, 10),
@@ -267,7 +268,7 @@ func BenchmarkLargePayload(b *testing.B) {
 		series := panel["data"].(map[string]interface{})["series"].([]map[string]interface{})
 		for j := 0; j < 10; j++ {
 			series[j] = map[string]interface{}{
-				"name":   "series-" + string(rune(j)),
+				"name":   "series-" + strconv.Itoa(j),
 				"values": make([][]interface{}, 1000),
 			}
 			values := series[j]["values"].([][]interface{})

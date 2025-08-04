@@ -241,9 +241,9 @@ func (m *MockDataGenerator) GenerateDashboards(count int) []domain.Dashboard {
 	dashboards := make([]domain.Dashboard, count)
 	for i := 0; i < count; i++ {
 		dashboards[i] = domain.Dashboard{
-					ID:          "dashboard-" + strconv.Itoa(i+1),
-		Name:        "Dashboard " + strconv.Itoa(i+1),
-		Description: "Test dashboard number " + strconv.Itoa(i+1),
+			ID:          "dashboard-" + strconv.Itoa(i+1),
+			Name:        "Dashboard " + strconv.Itoa(i+1),
+			Description: "Test dashboard number " + strconv.Itoa(i+1),
 			Tags:        []string{"test", "dashboard"},
 			CreatedAt:   time.Now().Add(-time.Duration(i+1) * time.Hour),
 			UpdatedAt:   time.Now(),
@@ -293,8 +293,8 @@ func (m *MockDataGenerator) GenerateTraces(count int, serviceName string) []doma
 				"request_size":  1024 + i*100,
 				"response_size": 2048 + i*200,
 			},
-					SpanID:   "span-" + strconv.Itoa(i),
-		TraceID:  "trace-" + strconv.Itoa(i),
+			SpanID:   "span-" + strconv.Itoa(i),
+			TraceID:  "trace-" + strconv.Itoa(i),
 			ParentID: "",
 		}
 	}
