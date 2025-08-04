@@ -83,28 +83,22 @@ func (t *StdioTransport) Receive() (*mcp.MCPMessage, error) {
 		return nil, fmt.Errorf("transport is closed")
 	}
 
-	// Read a line from stdin
-	if !t.scanner.Scan() {
-		if err := t.scanner.Err(); err != nil {
-			return nil, fmt.Errorf("failed to read from stdin: %w", err)
-		}
-		return nil, io.EOF
-	}
-
-	line := t.scanner.Bytes()
-	if len(line) == 0 {
-		// Skip empty lines by trying to read the next line
-		// But avoid infinite recursion by checking if there's more to read
+	// Read lines until we get a non-empty line or EOF
+	var line []byte
+	for {
 		if !t.scanner.Scan() {
 			if err := t.scanner.Err(); err != nil {
 				return nil, fmt.Errorf("failed to read from stdin: %w", err)
 			}
 			return nil, io.EOF
 		}
+
 		line = t.scanner.Bytes()
-		if len(line) == 0 {
-			return nil, io.EOF // Two empty lines in a row, return EOF
+		// Skip empty lines and continue reading
+		if len(line) > 0 {
+			break
 		}
+		// Continue loop to read next line if current line is empty
 	}
 
 	// Parse the JSON message
