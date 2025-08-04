@@ -930,10 +930,17 @@ func (s *Server) registerTools() {
 					"filters": {
 						Type:        "array",
 						Description: "Optional filters for the query",
+						Items: &mcp.Property{
+							Type: "object",
+							// Properties for QueryFilter objects would go here if needed
+						},
 					},
 					"group_by": {
 						Type:        "array",
 						Description: "Optional fields to group by",
+						Items: &mcp.Property{
+							Type: "string",
+						},
 					},
 					"step": {
 						Type:        "string",
