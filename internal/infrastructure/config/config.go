@@ -1,3 +1,68 @@
+// Package config provides configuration management for the SigNoz MCP server.
+//
+// # Environment Variable Override System
+//
+// ANY configuration value can be overridden using environment variables with the prefix "SIGNOZ_MCP_".
+// The environment variable names follow this pattern:
+//
+//	SIGNOZ_MCP_<SECTION>_<KEY>
+//
+// Examples:
+//   - SIGNOZ_MCP_SIGNOZ_URL="https://your-signoz.example.com"
+//   - SIGNOZ_MCP_SIGNOZ_API_KEY="your-api-key-here"
+//   - SIGNOZ_MCP_LOG_LEVEL="debug"
+//   - SIGNOZ_MCP_SERVER_TIMEOUT="60s"
+//   - SIGNOZ_MCP_TELEMETRY_ENABLED="false"
+//
+// # Configuration Sources (in order of precedence):
+//  1. Environment variables (highest priority)
+//  2. Configuration file (config.yaml)
+//  3. Default values (lowest priority)
+//
+// # All Available Environment Variables:
+//
+// ## Server Configuration:
+//   - SIGNOZ_MCP_SERVER_NAME
+//   - SIGNOZ_MCP_SERVER_VERSION
+//   - SIGNOZ_MCP_SERVER_ENVIRONMENT
+//   - SIGNOZ_MCP_SERVER_DEBUG
+//   - SIGNOZ_MCP_SERVER_TIMEOUT
+//
+// ## SigNoz Configuration:
+//   - SIGNOZ_MCP_SIGNOZ_URL
+//   - SIGNOZ_MCP_SIGNOZ_API_KEY
+//   - SIGNOZ_MCP_SIGNOZ_TIMEOUT
+//   - SIGNOZ_MCP_SIGNOZ_RETRY_ATTEMPTS
+//   - SIGNOZ_MCP_SIGNOZ_RETRY_DELAY
+//   - SIGNOZ_MCP_SIGNOZ_MAX_RETRY_DELAY
+//   - SIGNOZ_MCP_SIGNOZ_TLS_ENABLED
+//   - SIGNOZ_MCP_SIGNOZ_TLS_SKIP_VERIFY
+//   - SIGNOZ_MCP_SIGNOZ_MAX_CONNECTIONS
+//   - SIGNOZ_MCP_SIGNOZ_IDLE_TIMEOUT
+//   - SIGNOZ_MCP_SIGNOZ_KEEP_ALIVE
+//
+// ## Logging Configuration:
+//   - SIGNOZ_MCP_LOG_LEVEL
+//   - SIGNOZ_MCP_LOG_FORMAT
+//   - SIGNOZ_MCP_LOG_OUTPUT
+//   - SIGNOZ_MCP_LOG_STRUCTURED
+//
+// ## Telemetry Configuration:
+//   - SIGNOZ_MCP_TELEMETRY_ENABLED
+//   - SIGNOZ_MCP_TELEMETRY_SERVICE_NAME
+//   - SIGNOZ_MCP_TELEMETRY_SERVICE_VERSION
+//   - SIGNOZ_MCP_TELEMETRY_ENVIRONMENT
+//   - SIGNOZ_MCP_TELEMETRY_TRACE_ENDPOINT
+//   - SIGNOZ_MCP_TELEMETRY_METRICS_ENDPOINT
+//   - SIGNOZ_MCP_TELEMETRY_SAMPLE_RATE
+//   - SIGNOZ_MCP_TELEMETRY_BATCH_TIMEOUT
+//   - SIGNOZ_MCP_TELEMETRY_EXPORT_TIMEOUT
+//   - SIGNOZ_MCP_TELEMETRY_MAX_EXPORT_BATCH_SIZE
+//
+// ## Cache Configuration:
+//   - SIGNOZ_MCP_CACHE_ENABLED
+//   - SIGNOZ_MCP_CACHE_TTL
+//   - SIGNOZ_MCP_CACHE_MAX_ENTRIES
 package config
 
 import (
@@ -98,6 +163,9 @@ func (r *Repository) Load() error {
 	viper.SetEnvPrefix("SIGNOZ_MCP")
 	viper.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 
+	// Bind all environment variables explicitly to ensure nested structures work
+	r.bindEnvironmentVariables()
+
 	// Read config file (optional)
 	if err := viper.ReadInConfig(); err != nil {
 		if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
@@ -106,8 +174,11 @@ func (r *Repository) Load() error {
 		// Config file not found is OK, we'll use defaults and env vars
 	}
 
+	// Initialize config struct
+	r.config = &Config{}
+
 	// Unmarshal into config struct
-	if err := viper.Unmarshal(&r.config); err != nil {
+	if err := viper.Unmarshal(r.config); err != nil {
 		return fmt.Errorf("failed to unmarshal config: %w", err)
 	}
 
@@ -117,6 +188,53 @@ func (r *Repository) Load() error {
 	}
 
 	return nil
+}
+
+// bindEnvironmentVariables explicitly binds all config keys to environment variables
+// This ensures that nested structures can be overridden via env vars
+func (r *Repository) bindEnvironmentVariables() {
+	// Server config bindings
+	viper.BindEnv("server.name", "SIGNOZ_MCP_SERVER_NAME")
+	viper.BindEnv("server.version", "SIGNOZ_MCP_SERVER_VERSION")
+	viper.BindEnv("server.environment", "SIGNOZ_MCP_SERVER_ENVIRONMENT")
+	viper.BindEnv("server.debug", "SIGNOZ_MCP_SERVER_DEBUG")
+	viper.BindEnv("server.timeout", "SIGNOZ_MCP_SERVER_TIMEOUT")
+
+	// Signoz config bindings
+	viper.BindEnv("signoz.url", "SIGNOZ_MCP_SIGNOZ_URL")
+	viper.BindEnv("signoz.api_key", "SIGNOZ_MCP_SIGNOZ_API_KEY")
+	viper.BindEnv("signoz.timeout", "SIGNOZ_MCP_SIGNOZ_TIMEOUT")
+	viper.BindEnv("signoz.retry_attempts", "SIGNOZ_MCP_SIGNOZ_RETRY_ATTEMPTS")
+	viper.BindEnv("signoz.retry_delay", "SIGNOZ_MCP_SIGNOZ_RETRY_DELAY")
+	viper.BindEnv("signoz.max_retry_delay", "SIGNOZ_MCP_SIGNOZ_MAX_RETRY_DELAY")
+	viper.BindEnv("signoz.tls_enabled", "SIGNOZ_MCP_SIGNOZ_TLS_ENABLED")
+	viper.BindEnv("signoz.tls_skip_verify", "SIGNOZ_MCP_SIGNOZ_TLS_SKIP_VERIFY")
+	viper.BindEnv("signoz.max_connections", "SIGNOZ_MCP_SIGNOZ_MAX_CONNECTIONS")
+	viper.BindEnv("signoz.idle_timeout", "SIGNOZ_MCP_SIGNOZ_IDLE_TIMEOUT")
+	viper.BindEnv("signoz.keep_alive", "SIGNOZ_MCP_SIGNOZ_KEEP_ALIVE")
+
+	// Log config bindings
+	viper.BindEnv("log.level", "SIGNOZ_MCP_LOG_LEVEL")
+	viper.BindEnv("log.format", "SIGNOZ_MCP_LOG_FORMAT")
+	viper.BindEnv("log.output", "SIGNOZ_MCP_LOG_OUTPUT")
+	viper.BindEnv("log.structured", "SIGNOZ_MCP_LOG_STRUCTURED")
+
+	// Telemetry config bindings
+	viper.BindEnv("telemetry.enabled", "SIGNOZ_MCP_TELEMETRY_ENABLED")
+	viper.BindEnv("telemetry.service_name", "SIGNOZ_MCP_TELEMETRY_SERVICE_NAME")
+	viper.BindEnv("telemetry.service_version", "SIGNOZ_MCP_TELEMETRY_SERVICE_VERSION")
+	viper.BindEnv("telemetry.environment", "SIGNOZ_MCP_TELEMETRY_ENVIRONMENT")
+	viper.BindEnv("telemetry.trace_endpoint", "SIGNOZ_MCP_TELEMETRY_TRACE_ENDPOINT")
+	viper.BindEnv("telemetry.metrics_endpoint", "SIGNOZ_MCP_TELEMETRY_METRICS_ENDPOINT")
+	viper.BindEnv("telemetry.sample_rate", "SIGNOZ_MCP_TELEMETRY_SAMPLE_RATE")
+	viper.BindEnv("telemetry.batch_timeout", "SIGNOZ_MCP_TELEMETRY_BATCH_TIMEOUT")
+	viper.BindEnv("telemetry.export_timeout", "SIGNOZ_MCP_TELEMETRY_EXPORT_TIMEOUT")
+	viper.BindEnv("telemetry.max_export_batch_size", "SIGNOZ_MCP_TELEMETRY_MAX_EXPORT_BATCH_SIZE")
+
+	// Cache config bindings
+	viper.BindEnv("cache.enabled", "SIGNOZ_MCP_CACHE_ENABLED")
+	viper.BindEnv("cache.ttl", "SIGNOZ_MCP_CACHE_TTL")
+	viper.BindEnv("cache.max_entries", "SIGNOZ_MCP_CACHE_MAX_ENTRIES")
 }
 
 // setDefaults sets default configuration values
@@ -355,6 +473,55 @@ func (r *Repository) IsCacheEnabled() bool {
 		return false
 	}
 	return r.config.Cache.Enabled
+}
+
+// GetAllEnvironmentVariables returns a list of all supported environment variables
+// This is useful for documentation and debugging
+func (r *Repository) GetAllEnvironmentVariables() []string {
+	return []string{
+		// Server config
+		"SIGNOZ_MCP_SERVER_NAME",
+		"SIGNOZ_MCP_SERVER_VERSION",
+		"SIGNOZ_MCP_SERVER_ENVIRONMENT",
+		"SIGNOZ_MCP_SERVER_DEBUG",
+		"SIGNOZ_MCP_SERVER_TIMEOUT",
+
+		// Signoz config
+		"SIGNOZ_MCP_SIGNOZ_URL",
+		"SIGNOZ_MCP_SIGNOZ_API_KEY",
+		"SIGNOZ_MCP_SIGNOZ_TIMEOUT",
+		"SIGNOZ_MCP_SIGNOZ_RETRY_ATTEMPTS",
+		"SIGNOZ_MCP_SIGNOZ_RETRY_DELAY",
+		"SIGNOZ_MCP_SIGNOZ_MAX_RETRY_DELAY",
+		"SIGNOZ_MCP_SIGNOZ_TLS_ENABLED",
+		"SIGNOZ_MCP_SIGNOZ_TLS_SKIP_VERIFY",
+		"SIGNOZ_MCP_SIGNOZ_MAX_CONNECTIONS",
+		"SIGNOZ_MCP_SIGNOZ_IDLE_TIMEOUT",
+		"SIGNOZ_MCP_SIGNOZ_KEEP_ALIVE",
+
+		// Log config
+		"SIGNOZ_MCP_LOG_LEVEL",
+		"SIGNOZ_MCP_LOG_FORMAT",
+		"SIGNOZ_MCP_LOG_OUTPUT",
+		"SIGNOZ_MCP_LOG_STRUCTURED",
+
+		// Telemetry config
+		"SIGNOZ_MCP_TELEMETRY_ENABLED",
+		"SIGNOZ_MCP_TELEMETRY_SERVICE_NAME",
+		"SIGNOZ_MCP_TELEMETRY_SERVICE_VERSION",
+		"SIGNOZ_MCP_TELEMETRY_ENVIRONMENT",
+		"SIGNOZ_MCP_TELEMETRY_TRACE_ENDPOINT",
+		"SIGNOZ_MCP_TELEMETRY_METRICS_ENDPOINT",
+		"SIGNOZ_MCP_TELEMETRY_SAMPLE_RATE",
+		"SIGNOZ_MCP_TELEMETRY_BATCH_TIMEOUT",
+		"SIGNOZ_MCP_TELEMETRY_EXPORT_TIMEOUT",
+		"SIGNOZ_MCP_TELEMETRY_MAX_EXPORT_BATCH_SIZE",
+
+		// Cache config
+		"SIGNOZ_MCP_CACHE_ENABLED",
+		"SIGNOZ_MCP_CACHE_TTL",
+		"SIGNOZ_MCP_CACHE_MAX_ENTRIES",
+	}
 }
 
 // contains checks if a slice contains a specific string

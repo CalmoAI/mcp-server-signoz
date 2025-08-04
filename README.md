@@ -85,13 +85,80 @@ The server can be configured using environment variables, configuration files, o
 
 ### Environment Variables
 
-All configuration options can be set using environment variables with the `SIGNOZ_MCP_` prefix:
+**ANY configuration value** can be overridden using environment variables with the `SIGNOZ_MCP_` prefix. This provides complete flexibility for deployment and runtime configuration.
 
+#### Environment Variable Pattern
+```
+SIGNOZ_MCP_<SECTION>_<KEY>
+```
+
+#### Examples
 ```bash
+# Core SigNoz configuration
 export SIGNOZ_MCP_SIGNOZ_URL="https://your-signoz-instance.com"
 export SIGNOZ_MCP_SIGNOZ_API_KEY="your-api-key"
-export SIGNOZ_MCP_LOG_LEVEL="info"
+
+# Logging configuration  
+export SIGNOZ_MCP_LOG_LEVEL="debug"
+export SIGNOZ_MCP_LOG_FORMAT="text"
+
+# Server configuration
+export SIGNOZ_MCP_SERVER_TIMEOUT="60s"
+export SIGNOZ_MCP_SERVER_DEBUG="true"
+
+# Telemetry configuration
+export SIGNOZ_MCP_TELEMETRY_ENABLED="false"
 ```
+
+#### Complete Environment Variable Reference
+
+**Server Configuration:**
+- `SIGNOZ_MCP_SERVER_NAME` - Server name (default: "signoz-mcp-server")
+- `SIGNOZ_MCP_SERVER_VERSION` - Server version (default: "1.0.0")  
+- `SIGNOZ_MCP_SERVER_ENVIRONMENT` - Environment (default: "development")
+- `SIGNOZ_MCP_SERVER_DEBUG` - Enable debug mode (default: false)
+- `SIGNOZ_MCP_SERVER_TIMEOUT` - Server timeout (default: "30s")
+
+**SigNoz Configuration:**
+- `SIGNOZ_MCP_SIGNOZ_URL` - SigNoz instance URL (required)
+- `SIGNOZ_MCP_SIGNOZ_API_KEY` - API key for authentication
+- `SIGNOZ_MCP_SIGNOZ_TIMEOUT` - Request timeout (default: "30s")
+- `SIGNOZ_MCP_SIGNOZ_RETRY_ATTEMPTS` - Number of retry attempts (default: 3)
+- `SIGNOZ_MCP_SIGNOZ_RETRY_DELAY` - Initial retry delay (default: "1s")
+- `SIGNOZ_MCP_SIGNOZ_MAX_RETRY_DELAY` - Maximum retry delay (default: "30s")
+- `SIGNOZ_MCP_SIGNOZ_TLS_ENABLED` - Enable TLS (default: true)
+- `SIGNOZ_MCP_SIGNOZ_TLS_SKIP_VERIFY` - Skip TLS verification (default: false)
+- `SIGNOZ_MCP_SIGNOZ_MAX_CONNECTIONS` - Max HTTP connections (default: 100)
+- `SIGNOZ_MCP_SIGNOZ_IDLE_TIMEOUT` - Connection idle timeout (default: "90s")
+- `SIGNOZ_MCP_SIGNOZ_KEEP_ALIVE` - Keep-alive duration (default: "30s")
+
+**Logging Configuration:**
+- `SIGNOZ_MCP_LOG_LEVEL` - Log level: debug, info, warn, error, fatal (default: "info")
+- `SIGNOZ_MCP_LOG_FORMAT` - Log format: json, text (default: "json")
+- `SIGNOZ_MCP_LOG_OUTPUT` - Log output: stdout, stderr (default: "stderr")
+- `SIGNOZ_MCP_LOG_STRUCTURED` - Structured logging (default: true)
+
+**Telemetry Configuration:**
+- `SIGNOZ_MCP_TELEMETRY_ENABLED` - Enable telemetry (default: true)
+- `SIGNOZ_MCP_TELEMETRY_SERVICE_NAME` - Service name (default: "signoz-mcp-server")
+- `SIGNOZ_MCP_TELEMETRY_SERVICE_VERSION` - Service version (default: "1.0.0")
+- `SIGNOZ_MCP_TELEMETRY_ENVIRONMENT` - Environment (default: "development")
+- `SIGNOZ_MCP_TELEMETRY_TRACE_ENDPOINT` - Trace endpoint URL
+- `SIGNOZ_MCP_TELEMETRY_METRICS_ENDPOINT` - Metrics endpoint URL
+- `SIGNOZ_MCP_TELEMETRY_SAMPLE_RATE` - Sampling rate 0-1 (default: 1.0)
+- `SIGNOZ_MCP_TELEMETRY_BATCH_TIMEOUT` - Batch timeout (default: "5s")
+- `SIGNOZ_MCP_TELEMETRY_EXPORT_TIMEOUT` - Export timeout (default: "30s")
+- `SIGNOZ_MCP_TELEMETRY_MAX_EXPORT_BATCH_SIZE` - Max batch size (default: 512)
+
+**Cache Configuration:**
+- `SIGNOZ_MCP_CACHE_ENABLED` - Enable caching (default: true)
+- `SIGNOZ_MCP_CACHE_TTL` - Cache TTL (default: "5m")
+- `SIGNOZ_MCP_CACHE_MAX_ENTRIES` - Max cache entries (default: 1000)
+
+#### Configuration Precedence
+1. **Environment Variables** (highest priority)
+2. **Configuration File** (config.yaml) 
+3. **Default Values** (lowest priority)
 
 ### Configuration File
 
