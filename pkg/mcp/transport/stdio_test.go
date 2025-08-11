@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/your-org/signoz-mcp-server/pkg/mcp"
+	"github.com/CalmoAI/mcp-server-signoz/pkg/mcp"
 )
 
 func TestStdioTransport(t *testing.T) {

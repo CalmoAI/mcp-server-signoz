@@ -9,7 +9,7 @@ import (
 	"os"
 	"sync"
 
-	"github.com/your-org/signoz-mcp-server/pkg/mcp"
+	"github.com/CalmoAI/mcp-server-signoz/pkg/mcp"
 )
 
 // StdioTransport implements MCP transport over stdin/stdout

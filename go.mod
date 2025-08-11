@@ -1,4 +1,4 @@
-module github.com/your-org/signoz-mcp-server
+module github.com/CalmoAI/mcp-server-signoz
 
 go 1.22
 

@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/your-org/signoz-mcp-server/internal/domain"
-	"github.com/your-org/signoz-mcp-server/pkg/mcp"
-	"github.com/your-org/signoz-mcp-server/pkg/mcp/transport"
+	"github.com/CalmoAI/mcp-server-signoz/internal/domain"
+	"github.com/CalmoAI/mcp-server-signoz/pkg/mcp"
+	"github.com/CalmoAI/mcp-server-signoz/pkg/mcp/transport"
 )
 
 // Test configuration repository for integration tests

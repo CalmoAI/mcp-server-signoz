@@ -70,8 +70,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CalmoAI/mcp-server-signoz/internal/domain"
 	"github.com/spf13/viper"
-	"github.com/your-org/signoz-mcp-server/internal/domain"
 )
 
 // Config represents the application configuration

@@ -46,7 +46,7 @@ This project follows Clean Architecture principles with the following structure:
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/your-org/signoz-mcp-server.git
+git clone https://github.com/CalmoAI/mcp-server-signoz.git
 cd signoz-mcp-server
 ```
 
@@ -76,7 +76,7 @@ pwd
 ### Option 2: Install with Go
 
 ```bash
-go install github.com/your-org/signoz-mcp-server/cmd/server@latest
+go install github.com/CalmoAI/mcp-server-signoz/cmd/server@latest
 ```
 
 ## Configuration
@@ -459,9 +459,9 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## Support
 
-- **Issues**: [GitHub Issues](https://github.com/your-org/signoz-mcp-server/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/your-org/signoz-mcp-server/discussions)
-- **Documentation**: [Project Wiki](https://github.com/your-org/signoz-mcp-server/wiki)
+- **Issues**: [GitHub Issues](https://github.com/CalmoAI/mcp-server-signoz/issues)
+- **Discussions**: [GitHub Discussions](https://github.com/CalmoAI/mcp-server-signoz/discussions)
+- **Documentation**: [Project Wiki](https://github.com/CalmoAI/mcp-server-signoz/wiki)
 
 ## Acknowledgments
 

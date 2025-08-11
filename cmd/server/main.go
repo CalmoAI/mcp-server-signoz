@@ -10,12 +10,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/your-org/signoz-mcp-server/internal/application/service"
-	"github.com/your-org/signoz-mcp-server/internal/domain"
-	"github.com/your-org/signoz-mcp-server/internal/infrastructure/config"
-	"github.com/your-org/signoz-mcp-server/internal/infrastructure/signoz"
-	"github.com/your-org/signoz-mcp-server/pkg/mcp/server"
-	"github.com/your-org/signoz-mcp-server/pkg/mcp/transport"
+	"github.com/CalmoAI/mcp-server-signoz/internal/application/service"
+	"github.com/CalmoAI/mcp-server-signoz/internal/domain"
+	"github.com/CalmoAI/mcp-server-signoz/internal/infrastructure/config"
+	"github.com/CalmoAI/mcp-server-signoz/internal/infrastructure/signoz"
+	"github.com/CalmoAI/mcp-server-signoz/pkg/mcp/server"
+	"github.com/CalmoAI/mcp-server-signoz/pkg/mcp/transport"
 )
 
 // TransportMode represents the transport mode for the MCP server
