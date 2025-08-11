@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/your-org/signoz-mcp-server/internal/domain"
+	"github.com/CalmoAI/mcp-server-signoz/internal/domain"
 )
 
 // MCPService implements the MCPService interface

@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/your-org/signoz-mcp-server/internal/domain"
-	"github.com/your-org/signoz-mcp-server/internal/infrastructure/config"
+	"github.com/CalmoAI/mcp-server-signoz/internal/domain"
+	"github.com/CalmoAI/mcp-server-signoz/internal/infrastructure/config"
 	"golang.org/x/time/rate"
 )
 

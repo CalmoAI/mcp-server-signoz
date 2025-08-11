@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/your-org/signoz-mcp-server/pkg/mcp"
+	"github.com/CalmoAI/mcp-server-signoz/pkg/mcp"
 )
 
 // SchemaValidator provides comprehensive validation for MCP tool schemas
