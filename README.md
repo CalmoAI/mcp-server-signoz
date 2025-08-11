@@ -468,3 +468,4 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - [SigNoz](https://signoz.io/) for the excellent observability platform
 - [Anthropic](https://www.anthropic.com/) for the Model Context Protocol specification
 - The Go community for excellent libraries and tools
+- [Calmo](https://getcalmo.com/) Team for building it
